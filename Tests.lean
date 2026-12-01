@@ -6,3 +6,4 @@ Authors: CoherenceTheorems contributors
 module
 
 public import Tests.AxiomAudit
+public import Tests.TacticBenchmarks

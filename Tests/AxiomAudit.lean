@@ -6,6 +6,7 @@ Authors: CoherenceTheorems contributors
 module
 
 import CoherenceTheorems
+import Tests.TacticBenchmarks
 import Lean
 
 /-!
@@ -43,3 +44,26 @@ private def checkNoForbiddenAxioms (declName : Name) : CommandElabM Unit := do
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.PresentedPROP.hom_ext
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Examples.SmokeTests.gate_teleportation
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Examples.SmokeTests.cnot_sq
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.PermPROP.elim_unique
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.PermDaggerPROP.elim
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.WireExpr.sound
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.WireExpr.sound_forall
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.WireExpr.dagger_denote
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.onWires_eq_of_perm
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.onWires_perm_conj
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.onWires_tensor
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.onWires_disjoint_comm
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.onWires_relabel
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.onWires_dagger
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.onWires_map
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Examples.Circuits.yang_baxter_raw
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Examples.Circuits.yang_baxter_obj
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Examples.Circuits.braid_hexagon_symbolic
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Examples.Circuits.dagger_braid_circuit
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Examples.Circuits.CNOTCircuit.three_cnot_eq_swap_on
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Examples.Circuits.CNOTCircuit.hh_cnot_hh_on
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Examples.Circuits.CNOTCircuit.disjoint_cnots_comm_4
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.Benchmarks.bench_4_rev_eq_bubble6
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.Benchmarks.bench_8_faro_order3
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.Benchmarks.bench_16_rev_sq
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.Benchmarks.bench_16_rev_dagger
