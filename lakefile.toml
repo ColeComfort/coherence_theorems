@@ -1,0 +1,21 @@
+name = "coherence_theorems"
+version = "0.1.0"
+keywords = ["math", "category-theory", "coherence", "quantum", "zx-calculus"]
+defaultTargets = ["CoherenceTheorems"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+weak.linter.mathlibStandardSet = true
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "CoherenceTheorems"
+
+[[lean_lib]]
+name = "Tests"

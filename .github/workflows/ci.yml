@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          use-github-cache: true
+      - name: Fetch Mathlib cache
+        run: lake exe cache get
+      - name: Build CoherenceTheorems
+        run: lake build CoherenceTheorems
+      - name: Build Tests & Axiom Audit
+        run: lake build Tests
