@@ -84,3 +84,21 @@ private def checkNoForbiddenAxioms (declName : Name) : CommandElabM Unit := do
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.completeness_of_normalForm
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.PresentedPROP.completeness_of_normalForm
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.PresentedDaggerPROP.completeness_of_normalForm
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Strictify.daggerEquiv
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Scalable.scalableDaggerEquiv
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Scalable.scalable_conservative
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Scalable.matArrow_comp
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Scalable.thickSpider_comp
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.OpenHypergraphPROP.elim
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.OpenHypergraphPROP.elim_unique
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.DPORewriting.dpoi_sound
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.DPORewriting.dpoi_of_context
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.DPORewriting.dpoiStar_sound
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.DPORewriting.ofFree_isMonogamousAcyclic
+#eval checkNoForbiddenAxioms
+  ``CoherenceTheorems.DPORewriting.dpoi_convex_preserves_monogamous_acyclic
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.BrauerPROP.elim_unique
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.BrauerPROP.elimDagger
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.SpiderExpr.sound
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.SpiderExpr.sound_symbolic
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.BrauerExpr.sound
