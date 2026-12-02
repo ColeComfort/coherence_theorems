@@ -12,6 +12,7 @@ public import CoherenceTheorems.Basic.SelfDual
 public import CoherenceTheorems.Coherence.PermPROP
 public import CoherenceTheorems.Coherence.SpanFinSet
 public import CoherenceTheorems.Coherence.DecoratedCospan
+public import CoherenceTheorems.Semantics.MatPROP
 
 /-!
 # Scalable Construction `S(P)` for PROPs and Dagger PROPs
@@ -32,9 +33,10 @@ of arbitrary natural-number width `n : ℕ`.
   unitarity in any `DaggerPROP`.
 * `Scalable.thickMap`: `n`-fold parallel tensor `f^{\otimes n}` on a thick wire of width `n`,
   with functoriality, divider sliding, and dagger compatibility.
-* `Scalable.matArrow`: thick-wire matrix arrows `Matrix (Fin n) (Fin m) ℕ` for any commutative
-  bialgebra `B : CommBialgInPROP P`, functorial with respect to matrix multiplication and block
-  diagonal decomposition.
+* `Scalable.matArrowOf` and `Scalable.matArrow`: thick-wire matrix arrows `Matrix (Fin n) (Fin m) R`
+  for any `CommSemiring R` and `PROPFunctor (MatAddPROP R) P` (specializing to `ℕ`-matrices for any
+  `CommBialgInPROP P`), functorial with respect to identity, multiplication, block-diagonal
+  decomposition, and block wire swaps.
 * `Scalable.thickSpider`: parallel phase spiders `Fin n → G` for any `PhaseFrobInPROP G P`,
   satisfying zero, pointwise addition, and divider sliding laws.
 * `Scalable.scalableEquiv`, `Scalable.scalableDaggerEquiv`, and `Scalable.scalable_conservative`:
@@ -44,7 +46,7 @@ of arbitrary natural-number width `n : ℕ`.
 
 @[expose] public section
 
-universe u
+universe u w
 
 open CategoryTheory MonoidalCategory BraidedCategory
 
@@ -901,9 +903,95 @@ theorem thickMap_dagger (D : DaggerPROP.{u}) (f : D.Hom 1 1) (n : ℕ) :
 
 end ThickMap
 
-/-! ### Thick-Wire Matrix Arrows (via `CommBialgInPROP` & `SpanFinSetPROP.elim`) -/
+/-! ### Thick-Wire Matrix Arrows (`matArrowOf` over `CommSemiring R`, `ℕ` via `CommBialgInPROP`) -/
 
 section MatrixArrows
+
+/-- Thick-wire matrix arrow associated to an `n × m` matrix `A` over an arbitrary commutative
+semiring `R`, pushed forward along a `PROPFunctor (MatAddPROP R) P`. -/
+def matArrowOf {R : Type w} [CommSemiring R] {P : PROP.{u}}
+    (F : PROPFunctor (MatAddPROP R) P) {m n : ℕ}
+    (A : Matrix (Fin n) (Fin m) R) :
+    (⟨[m]⟩ : ScalableObj P) ⟶ ⟨[n]⟩ :=
+  homCast (sum_singleton' m).symm (sum_singleton' n).symm (F.map A)
+
+/-- The identity matrix `1` maps to the thick-wire identity `𝟙 ⟨[n]⟩`. -/
+@[simp]
+theorem matArrowOf_one {R : Type w} [CommSemiring R] {P : PROP.{u}}
+    (F : PROPFunctor (MatAddPROP R) P) (n : ℕ) :
+    matArrowOf F (1 : Matrix (Fin n) (Fin n) R) = 𝟙 (⟨[n]⟩ : ScalableObj P) := by
+  unfold matArrowOf
+  change homCast (sum_singleton' n).symm (sum_singleton' n).symm
+      (F.map ((MatAddPROP R).id n)) = P.id ([n] : List ℕ).sum
+  rw [F.map_id, PermPROP.homCast_id]
+
+/-- Composition of thick-wire matrix arrows is matrix multiplication. -/
+@[simp]
+theorem matArrowOf_mul {R : Type w} [CommSemiring R] {P : PROP.{u}}
+    (F : PROPFunctor (MatAddPROP R) P) {m n k : ℕ}
+    (A : Matrix (Fin n) (Fin m) R) (C : Matrix (Fin k) (Fin n) R) :
+    matArrowOf F A ≫ matArrowOf F C = matArrowOf F (C * A) := by
+  change P.comp
+      (homCast (sum_singleton' m).symm (sum_singleton' n).symm (F.map A))
+      (homCast (sum_singleton' n).symm (sum_singleton' k).symm (F.map C)) =
+    homCast (sum_singleton' m).symm (sum_singleton' k).symm
+      (F.map ((MatAddPROP R).comp A C))
+  rw [PermPROP.homCast_comp]
+  exact congrArg (homCast (sum_singleton' m).symm (sum_singleton' k).symm)
+    (F.map_comp A C).symm
+
+/-- Block-diagonal matrix arrow `addTensor A C` decomposes via divider and gatherer. -/
+theorem matArrowOf_block {R : Type w} [CommSemiring R] {P : PROP.{u}}
+    (F : PROPFunctor (MatAddPROP R) P) {m₁ n₁ m₂ n₂ : ℕ}
+    (A : Matrix (Fin n₁) (Fin m₁) R) (C : Matrix (Fin n₂) (Fin m₂) R) :
+    matArrowOf F (addTensor A C) =
+      (divide P m₁ m₂).hom ≫ (matArrowOf F A ⊗ₘ matArrowOf F C) ≫ (gather P n₁ n₂).hom := by
+  apply toObjHom_injective
+  rw [toObjHom_comp, toObjHom_comp, toObjHom_divide, toObjHom_gather, toObjHom_tensorHom]
+  unfold matArrowOf
+  rw [toObjHom_homCast, toObjHom_homCast, toObjHom_homCast, eqToHom_tensorHom_both]
+  simp only [Category.assoc, eqToHom_trans, eqToHom_trans_assoc]
+  have hten : ((F.map A : (⟨m₁⟩ : P.Obj) ⟶ ⟨n₁⟩) ⊗ₘ
+      (F.map C : (⟨m₂⟩ : P.Obj) ⟶ ⟨n₂⟩)) =
+      eqToHom (PROP.obj_ext P rfl : ((⟨m₁⟩ : P.Obj) ⊗ ⟨m₂⟩) = ⟨m₁ + m₂⟩) ≫
+        (F.map (addTensor A C) : (⟨m₁ + m₂⟩ : P.Obj) ⟶ ⟨n₁ + n₂⟩) ≫
+        eqToHom (PROP.obj_ext P rfl : (⟨n₁ + n₂⟩ : P.Obj) = ⟨n₁⟩ ⊗ ⟨n₂⟩) := by
+    simp only [eqToHom_refl, Category.id_comp, Category.comp_id]
+    exact (F.map_tensor A C).symm
+  have hten' := congrArg (fun k =>
+    eqToHom (PROP.obj_ext P (sum_singleton' (m₁ + m₂)) :
+      (⟨([m₁ + m₂] : List ℕ).sum⟩ : P.Obj) = (⟨m₁⟩ : P.Obj) ⊗ ⟨m₂⟩) ≫
+    k ≫
+    eqToHom (PROP.obj_ext P (sum_singleton' (n₁ + n₂)).symm :
+      ((⟨n₁⟩ : P.Obj) ⊗ ⟨n₂⟩) = ⟨([n₁ + n₂] : List ℕ).sum⟩)) hten.symm
+  simpa only [Category.assoc, eqToHom_trans, eqToHom_trans_assoc] using hten'
+
+/-- Block-diagonal matrix arrow expressed with `Matrix.fromBlocks A 0 0 C`. -/
+theorem matArrowOf_fromBlocks_diag {R : Type w} [CommSemiring R] {P : PROP.{u}}
+    (F : PROPFunctor (MatAddPROP R) P) {m₁ n₁ m₂ n₂ : ℕ}
+    (A : Matrix (Fin n₁) (Fin m₁) R) (C : Matrix (Fin n₂) (Fin m₂) R) :
+    matArrowOf F (Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A 0 0 C)) =
+      (divide P m₁ m₂).hom ≫ (matArrowOf F A ⊗ₘ matArrowOf F C) ≫ (gather P n₁ n₂).hom :=
+  matArrowOf_block F A C
+
+/-- Block swap permutation matrix arrow `addBraid R m n` equals divider, braiding, and gatherer. -/
+theorem matArrowOf_braid {R : Type w} [CommSemiring R] {P : PROP.{u}}
+    (F : PROPFunctor (MatAddPROP R) P) (m n : ℕ) :
+    matArrowOf F (addBraid R m n) =
+      (divide P m n).hom ≫ (β_ (⟨[m]⟩ : ScalableObj P) ⟨[n]⟩).hom ≫ (gather P n m).hom := by
+  rw [divide_symm]
+  unfold matArrowOf
+  change homCast (sum_singleton' (m + n)).symm (sum_singleton' (n + m)).symm
+      (F.map ((MatAddPROP R).braid m n)) = _
+  rw [F.map_braid]
+
+/-- Block swap permutation matrix arrow `permMatrix R (finEquivBraid m n)` equals divider, braiding,
+and gatherer. -/
+theorem matArrowOf_swap {R : Type w} [CommSemiring R] {P : PROP.{u}}
+    (F : PROPFunctor (MatAddPROP R) P) (m n : ℕ) :
+    matArrowOf F (permMatrix R (finEquivBraid m n)) =
+      (divide P m n).hom ≫ (β_ (⟨[m]⟩ : ScalableObj P) ⟨[n]⟩).hom ≫ (gather P n m).hom :=
+  matArrowOf_braid F m n
 
 /-- Canonical `PROPFunctor MatNatPROP.toPROP P` induced by any commutative bialgebra
 `B : CommBialgInPROP P`, factoring through `matNatToSpan` and `SpanFinSetPROP.elim B`. -/
@@ -915,83 +1003,51 @@ noncomputable def matElim {P : PROP.{u}} (B : CommBialgInPROP P) :
 noncomputable def matArrow {P : PROP.{u}} (B : CommBialgInPROP P) {m n : ℕ}
     (A : Matrix (Fin n) (Fin m) ℕ) :
     (⟨[m]⟩ : ScalableObj P) ⟶ ⟨[n]⟩ :=
-  homCast (sum_singleton' m).symm (sum_singleton' n).symm ((matElim B).map A)
+  matArrowOf (matElim B) A
+
+theorem matArrow_eq_matArrowOf {P : PROP.{u}} (B : CommBialgInPROP P) {m n : ℕ}
+    (A : Matrix (Fin n) (Fin m) ℕ) :
+    matArrow B A = matArrowOf (matElim B) A :=
+  rfl
 
 @[simp]
 theorem matArrow_id {P : PROP.{u}} (B : CommBialgInPROP P) (n : ℕ) :
-    matArrow B (1 : Matrix (Fin n) (Fin n) ℕ) = 𝟙 (⟨[n]⟩ : ScalableObj P) := by
-  unfold matArrow
-  change homCast (sum_singleton' n).symm (sum_singleton' n).symm
-      ((matElim B).map (MatNatPROP.id n)) = P.id ([n] : List ℕ).sum
-  rw [(matElim B).map_id, PermPROP.homCast_id]
+    matArrow B (1 : Matrix (Fin n) (Fin n) ℕ) = 𝟙 (⟨[n]⟩ : ScalableObj P) :=
+  matArrowOf_one (matElim B) n
 
 /-- Composition of thick-wire matrix arrows is matrix multiplication. -/
 @[simp]
 theorem matArrow_comp {P : PROP.{u}} (B : CommBialgInPROP P) {m n k : ℕ}
     (A : Matrix (Fin n) (Fin m) ℕ) (C : Matrix (Fin k) (Fin n) ℕ) :
-    matArrow B A ≫ matArrow B C = matArrow B (C * A) := by
-  change P.comp
-      (homCast (sum_singleton' m).symm (sum_singleton' n).symm ((matElim B).map A))
-      (homCast (sum_singleton' n).symm (sum_singleton' k).symm ((matElim B).map C)) =
-    homCast (sum_singleton' m).symm (sum_singleton' k).symm
-      ((matElim B).map (MatNatPROP.comp A C))
-  rw [PermPROP.homCast_comp]
-  exact congrArg (homCast (sum_singleton' m).symm (sum_singleton' k).symm)
-    ((matElim B).map_comp A C).symm
+    matArrow B A ≫ matArrow B C = matArrow B (C * A) :=
+  matArrowOf_mul (matElim B) A C
 
 /-- Block-diagonal matrix arrow decomposes via divider and gatherer. -/
 theorem matArrow_block {P : PROP.{u}} (B : CommBialgInPROP P) {m₁ n₁ m₂ n₂ : ℕ}
     (A : Matrix (Fin n₁) (Fin m₁) ℕ) (C : Matrix (Fin n₂) (Fin m₂) ℕ) :
     matArrow B (matNatTensor A C) =
-      (divide P m₁ m₂).hom ≫ (matArrow B A ⊗ₘ matArrow B C) ≫ (gather P n₁ n₂).hom := by
-  apply toObjHom_injective
-  rw [toObjHom_comp, toObjHom_comp, toObjHom_divide, toObjHom_gather, toObjHom_tensorHom]
-  unfold matArrow
-  rw [toObjHom_homCast, toObjHom_homCast, toObjHom_homCast, eqToHom_tensorHom_both]
-  simp only [Category.assoc, eqToHom_trans, eqToHom_trans_assoc]
-  have hten : (((matElim B).map A : (⟨m₁⟩ : P.Obj) ⟶ ⟨n₁⟩) ⊗ₘ
-      ((matElim B).map C : (⟨m₂⟩ : P.Obj) ⟶ ⟨n₂⟩)) =
-      eqToHom (PROP.obj_ext P rfl : ((⟨m₁⟩ : P.Obj) ⊗ ⟨m₂⟩) = ⟨m₁ + m₂⟩) ≫
-        ((matElim B).map (matNatTensor A C) : (⟨m₁ + m₂⟩ : P.Obj) ⟶ ⟨n₁ + n₂⟩) ≫
-        eqToHom (PROP.obj_ext P rfl : (⟨n₁ + n₂⟩ : P.Obj) = ⟨n₁⟩ ⊗ ⟨n₂⟩) := by
-    simp only [eqToHom_refl, Category.id_comp, Category.comp_id]
-    exact ((matElim B).map_tensor A C).symm
-  have hten' := congrArg (fun k =>
-    eqToHom (PROP.obj_ext P (sum_singleton' (m₁ + m₂)) :
-      (⟨([m₁ + m₂] : List ℕ).sum⟩ : P.Obj) = (⟨m₁⟩ : P.Obj) ⊗ ⟨m₂⟩) ≫
-    k ≫
-    eqToHom (PROP.obj_ext P (sum_singleton' (n₁ + n₂)).symm :
-      ((⟨n₁⟩ : P.Obj) ⊗ ⟨n₂⟩) = ⟨([n₁ + n₂] : List ℕ).sum⟩)) hten.symm
-  simpa only [Category.assoc, eqToHom_trans, eqToHom_trans_assoc] using hten'
+      (divide P m₁ m₂).hom ≫ (matArrow B A ⊗ₘ matArrow B C) ≫ (gather P n₁ n₂).hom :=
+  matArrowOf_block (matElim B) A C
 
 /-- Equality between `matNatTensor A C` and Mathlib's reindexed `Matrix.fromBlocks A 0 0 C`. -/
 theorem matNatTensor_eq_fromBlocks {m₁ n₁ m₂ n₂ : ℕ}
     (A : Matrix (Fin n₁) (Fin m₁) ℕ) (C : Matrix (Fin n₂) (Fin m₂) ℕ) :
     matNatTensor A C =
-      Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A 0 0 C) := by
-  ext i j
-  refine Fin.addCases (fun i₁ => ?_) (fun i₂ => ?_) i <;>
-    refine Fin.addCases (fun j₁ => ?_) (fun j₂ => ?_) j <;>
-    simp [matNatTensor_apply_castAdd_castAdd, matNatTensor_apply_castAdd_natAdd,
-      matNatTensor_apply_natAdd_castAdd, matNatTensor_apply_natAdd_natAdd]
+      Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A 0 0 C) :=
+  rfl
 
 /-- Block-diagonal matrix arrow expressed with `Matrix.fromBlocks A 0 0 C`. -/
 theorem matArrow_fromBlocks_diag {P : PROP.{u}} (B : CommBialgInPROP P) {m₁ n₁ m₂ n₂ : ℕ}
     (A : Matrix (Fin n₁) (Fin m₁) ℕ) (C : Matrix (Fin n₂) (Fin m₂) ℕ) :
     matArrow B (Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A 0 0 C)) =
-      (divide P m₁ m₂).hom ≫ (matArrow B A ⊗ₘ matArrow B C) ≫ (gather P n₁ n₂).hom := by
-  rw [← matNatTensor_eq_fromBlocks]
-  exact matArrow_block B A C
+      (divide P m₁ m₂).hom ≫ (matArrow B A ⊗ₘ matArrow B C) ≫ (gather P n₁ n₂).hom :=
+  matArrowOf_fromBlocks_diag (matElim B) A C
 
 /-- Block swap permutation matrix arrow equals divider, braiding, and gatherer. -/
 theorem matArrow_braid {P : PROP.{u}} (B : CommBialgInPROP P) (m n : ℕ) :
     matArrow B (matNatPermMatrix (finEquivBraid m n)) =
-      (divide P m n).hom ≫ (β_ (⟨[m]⟩ : ScalableObj P) ⟨[n]⟩).hom ≫ (gather P n m).hom := by
-  rw [divide_symm]
-  unfold matArrow
-  change homCast (sum_singleton' (m + n)).symm (sum_singleton' (n + m)).symm
-      ((matElim B).map (MatNatPROP.braid m n)) = _
-  rw [(matElim B).map_braid]
+      (divide P m n).hom ≫ (β_ (⟨[m]⟩ : ScalableObj P) ⟨[n]⟩).hom ≫ (gather P n m).hom :=
+  matArrowOf_swap (matElim B) m n
 
 end MatrixArrows
 

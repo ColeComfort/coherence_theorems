@@ -102,3 +102,15 @@ private def checkNoForbiddenAxioms (declName : Name) : CommandElabM Unit := do
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.SpiderExpr.sound
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.SpiderExpr.sound_symbolic
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.BrauerExpr.sound
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.SpecialCommFrobInPROP.toSelfDualPROP
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.SpecialCommDaggerFrobInPROP.toSelfDualDaggerPROP
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.MatAddPROP.commBialg
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.QuditMatPROP.instSelfDualPROP
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.QuditMatDaggerPROP.instSelfDualDaggerPROP
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.LinRelDaggerPROP.instSelfDualDaggerPROP
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.LinRelDaggerPROP.copyFrob
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.LinRelDaggerPROP.addFrob
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Scalable.matArrowOf_mul
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Scalable.matArrowOf_fromBlocks_diag
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.completeness_of_lack_factorization
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.PROPFunctor.isComplete_iff_scalable_faithful

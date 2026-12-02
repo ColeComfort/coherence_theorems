@@ -444,6 +444,129 @@ structure DaggerPROPFunctor (P : DaggerPROP.{u₁}) (Q : DaggerPROP.{u₂})
     extends PROPFunctor P.toPROP Q.toPROP where
   map_dagger : ∀ {m n : ℕ} (f : P.Hom m n), map (P.dagger f) = Q.dagger (map f)
 
+theorem homCast_comp {P : PROP.{u}} {m₁ m₂ n₁ n₂ k₁ k₂ : ℕ}
+    (hm : m₁ = m₂) (hn : n₁ = n₂) (hk : k₁ = k₂)
+    (f : P.Hom m₁ n₁) (g : P.Hom n₁ k₁) :
+    P.comp (homCast hm hn f) (homCast hn hk g) = homCast hm hk (P.comp f g) := by
+  subst hm; subst hn; subst hk; rfl
+
+theorem homCast_id {P : PROP.{u}} {m n : ℕ} (h : m = n) :
+    homCast h h (P.id m) = P.id n := by
+  subst h; rfl
+
+theorem homCast_tensor {P : PROP.{u}} {m₁ m₁' n₁ n₁' m₂ m₂' n₂ n₂' : ℕ}
+    (hm₁ : m₁ = m₁') (hn₁ : n₁ = n₁') (hm₂ : m₂ = m₂') (hn₂ : n₂ = n₂')
+    (f : P.Hom m₁ n₁) (g : P.Hom m₂ n₂) :
+    P.tensor (homCast hm₁ hn₁ f) (homCast hm₂ hn₂ g) =
+      homCast (congrArg₂ (· + ·) hm₁ hm₂) (congrArg₂ (· + ·) hn₁ hn₂) (P.tensor f g) := by
+  subst hm₁; subst hn₁; subst hm₂; subst hn₂; rfl
+
+theorem homCast_tensor_left {P : PROP.{u}} {m₁ m₁' n₁ n₁' m₂ n₂ : ℕ}
+    (hm₁ : m₁ = m₁') (hn₁ : n₁ = n₁') (f : P.Hom m₁ n₁) (g : P.Hom m₂ n₂) :
+    P.tensor (homCast hm₁ hn₁ f) g =
+      homCast (congrArg (· + m₂) hm₁) (congrArg (· + n₂) hn₁) (P.tensor f g) := by
+  subst hm₁; subst hn₁; rfl
+
+theorem homCast_tensor_right {P : PROP.{u}} {m₁ n₁ m₂ m₂' n₂ n₂' : ℕ}
+    (hm₂ : m₂ = m₂') (hn₂ : n₂ = n₂') (f : P.Hom m₁ n₁) (g : P.Hom m₂ n₂) :
+    P.tensor f (homCast hm₂ hn₂ g) =
+      homCast (congrArg (m₁ + ·) hm₂) (congrArg (n₁ + ·) hn₂) (P.tensor f g) := by
+  subst hm₂; subst hn₂; rfl
+
+theorem homCast_dagger {D : DaggerPROP.{u}} {m₁ m₂ n₁ n₂ : ℕ}
+    (hm : m₁ = m₂) (hn : n₁ = n₂) (f : D.Hom m₁ n₁) :
+    D.dagger (homCast hm hn f) = homCast hn hm (D.dagger f) := by
+  subst hm; subst hn; rfl
+
+namespace PROP
+
+private theorem homCast_op {P : PROP.{u}} {m₁ m₂ n₁ n₂ : ℕ}
+    (hm : m₁ = m₂) (hn : n₁ = n₂) (f : P.Hom n₁ m₁) :
+    homCast (Hom := fun a b => P.Hom b a) hm hn f = homCast (Hom := P.Hom) hn hm f := by
+  subst hm; subst hn; rfl
+
+/-- The opposite of a bundled PROP: reverses composition and braiding while preserving tensor. -/
+def op (P : PROP.{u}) : PROP.{u} where
+  Hom m n := P.Hom n m
+  id n := P.id n
+  comp f g := P.comp g f
+  tensor f g := P.tensor f g
+  braid m n := P.braid n m
+  id_comp f := P.comp_id f
+  comp_id f := P.id_comp f
+  assoc f g h := (P.assoc h g f).symm
+  tensor_id m n := P.tensor_id m n
+  tensor_comp f₁ g₁ f₂ g₂ := P.tensor_comp g₁ f₁ g₂ f₂
+  tensor_assoc f₁ f₂ f₃ := by
+    rw [homCast_op]; exact P.tensor_assoc f₁ f₂ f₃
+  tensor_zero_left f := by
+    rw [homCast_op]; exact P.tensor_zero_left f
+  tensor_zero_right f := by
+    rw [homCast_op]; exact P.tensor_zero_right f
+  braid_natural f g := (P.braid_natural g f).symm
+  braid_symm m n := P.braid_symm m n
+  braid_hexagon m n k := by
+    rw [homCast_op, homCast_op]
+    let L : P.Hom (m + n + k) (n + (k + m)) :=
+      homCast (Nat.add_assoc m n k).symm (Nat.add_assoc n k m) (P.braid m (n + k))
+    let Li : P.Hom (n + (k + m)) (m + n + k) :=
+      homCast (Nat.add_assoc n k m) (Nat.add_assoc m n k).symm (P.braid (n + k) m)
+    let R : P.Hom (m + n + k) (n + (k + m)) :=
+      P.comp (P.tensor (P.braid m n) (P.id k))
+        (homCast (Nat.add_assoc n m k).symm rfl (P.tensor (P.id n) (P.braid m k)))
+    let Ri : P.Hom (n + (k + m)) (m + n + k) :=
+      P.comp (homCast rfl (Nat.add_assoc n m k).symm (P.tensor (P.id n) (P.braid k m)))
+        (P.tensor (P.braid n m) (P.id k))
+    have hLR : L = R := P.braid_hexagon m n k
+    have hLiL : P.comp Li L = P.id (n + (k + m)) := by
+      dsimp only [Li, L]
+      rw [homCast_comp, P.braid_symm, homCast_id]
+    have hRRi : P.comp R Ri = P.id (m + n + k) := by
+      dsimp only [R, Ri]
+      rw [P.assoc]
+      have hmid : P.comp
+          (homCast (Nat.add_assoc n m k).symm rfl (P.tensor (P.id n) (P.braid m k)))
+          (P.comp (homCast rfl (Nat.add_assoc n m k).symm (P.tensor (P.id n) (P.braid k m)))
+            (P.tensor (P.braid n m) (P.id k))) =
+          P.tensor (P.braid n m) (P.id k) := by
+        rw [← P.assoc, homCast_comp, P.tensor_comp, P.id_comp, P.braid_symm,
+          P.tensor_id, homCast_id, P.id_comp]
+      rw [hmid, P.tensor_comp, P.braid_symm, P.id_comp, P.tensor_id]
+    change Li = Ri
+    calc
+      Li = P.comp Li (P.id (m + n + k)) := (P.comp_id Li).symm
+      _ = P.comp Li (P.comp R Ri) := by rw [hRRi]
+      _ = P.comp (P.comp Li L) Ri := by rw [← hLR, ← P.assoc]
+      _ = Ri := by rw [hLiL, P.id_comp]
+
+end PROP
+
+namespace PROPFunctor
+
+/-- Opposite of a PROP functor. -/
+def op {P : PROP.{u₁}} {Q : PROP.{u₂}} (F : PROPFunctor P Q) : PROPFunctor P.op Q.op where
+  map f := F.map f
+  map_id n := F.map_id n
+  map_comp f g := F.map_comp g f
+  map_tensor f g := F.map_tensor f g
+  map_braid m n := F.map_braid n m
+
+end PROPFunctor
+
+namespace DaggerPROP
+
+/-- Opposite of a dagger PROP. -/
+def op (D : DaggerPROP.{u}) : DaggerPROP.{u} where
+  toPROP := D.toPROP.op
+  dagger f := D.dagger f
+  dagger_id n := D.dagger_id n
+  dagger_comp f g := D.dagger_comp g f
+  dagger_dagger f := D.dagger_dagger f
+  dagger_tensor f g := D.dagger_tensor f g
+  dagger_braid m n := D.dagger_braid n m
+
+end DaggerPROP
+
 namespace DaggerPROPFunctor
 
 instance toFunctor_isDagger {P : DaggerPROP.{u₁}} {Q : DaggerPROP.{u₂}}

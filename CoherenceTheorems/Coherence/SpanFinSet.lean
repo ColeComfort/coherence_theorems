@@ -10,6 +10,7 @@ public import Mathlib.Data.Matrix.Mul
 public import CoherenceTheorems.Coherence.FinSetPROP
 public import CoherenceTheorems.Coherence.ComposingPROPs
 public import CoherenceTheorems.Coherence.CospanFinSet
+public import CoherenceTheorems.Semantics.MatPROP
 
 /-!
 # `SpanFinSetPROP`, `MatNatPROP`, and Commutative Bialgebra Coherence
@@ -32,23 +33,6 @@ This file formalizes:
 universe u
 
 namespace CoherenceTheorems
-
-/-! ### Commutative Bialgebras in a PROP -/
-
-/-- A commutative bialgebra in an arbitrary PROP `P`. -/
-structure CommBialgInPROP (P : PROP.{u}) extends CommMonInPROP P, CommComonInPROP P where
-  /-- Bialgebra law: `μ ≫ δ = (δ ⊗ δ) ≫ (id 1 ⊗ braid 1 1 ⊗ id 1) ≫ (μ ⊗ μ)`. -/
-  bialg : P.comp μ δ =
-    P.comp (P.tensor δ δ : P.Hom 2 4)
-      (P.comp
-        (P.tensor (P.id 1) (P.tensor (P.braid 1 1) (P.id 1) : P.Hom 3 3) : P.Hom 4 4)
-        (P.tensor μ μ : P.Hom 4 2))
-  /-- Multiplication–counit law: `μ ≫ ε = ε ⊗ ε`. -/
-  mul_counit : P.comp μ ε = P.tensor ε ε
-  /-- Unit–comultiplication law: `η ≫ δ = η ⊗ η`. -/
-  unit_comul : P.comp η δ = P.tensor η η
-  /-- Unit–counit law: `η ≫ ε = id 0`. -/
-  unit_counit : P.comp η ε = P.id 0
 
 /-! ### Finite Pullbacks and the Pullback Distributive Law -/
 
@@ -472,311 +456,21 @@ noncomputable def SpanFinSetPROP : DaggerPROP.{0} where
 
 /-! ### `MatNatPROP` and Explicit PROP Isomorphism `SpanFinSetPROP ≅ MatNatPROP` -/
 
-/-- Block-diagonal tensor of natural-number matrices `Matrix (Fin n₁) (Fin m₁) ℕ` and
-`Matrix (Fin n₂) (Fin m₂) ℕ`. -/
-def matNatTensor {m₁ n₁ m₂ n₂ : ℕ}
-    (A : Matrix (Fin n₁) (Fin m₁) ℕ) (B : Matrix (Fin n₂) (Fin m₂) ℕ) :
-    Matrix (Fin (n₁ + n₂)) (Fin (m₁ + m₂)) ℕ :=
-  fun i j =>
-    Fin.addCases
-      (fun i₁ => Fin.addCases (fun j₁ => A i₁ j₁) (fun _ => 0) j)
-      (fun i₂ => Fin.addCases (fun _ => 0) (fun j₂ => B i₂ j₂) j)
-      i
-
-/-- Permutation matrix of a bijection `e : Fin m ≃ Fin n`. -/
-def matNatPermMatrix {m n : ℕ} (e : Fin m ≃ Fin n) : Matrix (Fin n) (Fin m) ℕ :=
-  fun i j => if e j = i then 1 else 0
-
-theorem homCast_matNat {m₁ m₂ n₁ n₂ : ℕ} (hm : m₁ = m₂) (hn : n₁ = n₂)
-    (A : Matrix (Fin n₁) (Fin m₁) ℕ) (i : Fin n₂) (j : Fin m₂) :
-    homCast (Hom := fun a b => Matrix (Fin b) (Fin a) ℕ) hm hn A i j =
-      A (Fin.cast hn.symm i) (Fin.cast hm.symm j) := by
-  subst hm; subst hn; rfl
-
-theorem matNatTensor_apply_castAdd_castAdd {m₁ n₁ m₂ n₂ : ℕ}
-    (A : Matrix (Fin n₁) (Fin m₁) ℕ) (B : Matrix (Fin n₂) (Fin m₂) ℕ)
-    (i : Fin n₁) (j : Fin m₁) :
-    matNatTensor A B (Fin.castAdd n₂ i) (Fin.castAdd m₂ j) = A i j := by
-  simp [matNatTensor]
-
-theorem matNatTensor_apply_castAdd_natAdd {m₁ n₁ m₂ n₂ : ℕ}
-    (A : Matrix (Fin n₁) (Fin m₁) ℕ) (B : Matrix (Fin n₂) (Fin m₂) ℕ)
-    (i : Fin n₁) (j : Fin m₂) :
-    matNatTensor A B (Fin.castAdd n₂ i) (Fin.natAdd m₁ j) = 0 := by
-  simp [matNatTensor]
-
-theorem matNatTensor_apply_natAdd_castAdd {m₁ n₁ m₂ n₂ : ℕ}
-    (A : Matrix (Fin n₁) (Fin m₁) ℕ) (B : Matrix (Fin n₂) (Fin m₂) ℕ)
-    (i : Fin n₂) (j : Fin m₁) :
-    matNatTensor A B (Fin.natAdd n₁ i) (Fin.castAdd m₂ j) = 0 := by
-  simp [matNatTensor]
-
-theorem matNatTensor_apply_natAdd_natAdd {m₁ n₁ m₂ n₂ : ℕ}
-    (A : Matrix (Fin n₁) (Fin m₁) ℕ) (B : Matrix (Fin n₂) (Fin m₂) ℕ)
-    (i : Fin n₂) (j : Fin m₂) :
-    matNatTensor A B (Fin.natAdd n₁ i) (Fin.natAdd m₁ j) = B i j := by
-  simp [matNatTensor]
-
 /-- **The dagger PROP `MatNatPROP`** of natural-number matrices `Matrix (Fin n) (Fin m) ℕ`
 under matrix multiplication (`comp A B := B * A`), block-diagonal direct sum tensor, and
-matrix transpose dagger. -/
-def MatNatPROP : DaggerPROP.{0} where
-  Hom m n := Matrix (Fin n) (Fin m) ℕ
-  id n := (1 : Matrix (Fin n) (Fin n) ℕ)
-  comp A B := B * A
-  tensor A B := matNatTensor A B
-  braid m n := matNatPermMatrix (finEquivBraid m n)
-  id_comp A := Matrix.mul_one A
-  comp_id A := Matrix.one_mul A
-  assoc A B C := (Matrix.mul_assoc C B A).symm
-  tensor_id m n := by
-    ext i j
-    refine Fin.addCases (fun i₁ => ?_) (fun i₂ => ?_) i <;>
-    refine Fin.addCases (fun j₁ => ?_) (fun j₂ => ?_) j
-    · simp only [matNatTensor_apply_castAdd_castAdd, Matrix.one_apply, Fin.castAdd_inj]
-    · simp only [matNatTensor_apply_castAdd_natAdd, Matrix.one_apply]
-      have hne : Fin.castAdd n i₁ ≠ Fin.natAdd m j₂ := by
-        intro h; have := congrArg Fin.val h; simp at this; omega
-      simp [hne]
-    · simp only [matNatTensor_apply_natAdd_castAdd, Matrix.one_apply]
-      have hne : Fin.natAdd m i₂ ≠ Fin.castAdd n j₁ := by
-        intro h; have := congrArg Fin.val h; simp at this; omega
-      simp [hne]
-    · simp only [matNatTensor_apply_natAdd_natAdd, Matrix.one_apply, Fin.natAdd_inj]
-  tensor_comp A₁ B₁ A₂ B₂ := by
-    ext i j
-    simp only [Matrix.mul_apply, Fin.sum_univ_add]
-    refine Fin.addCases (fun i₁ => ?_) (fun i₂ => ?_) i <;>
-    refine Fin.addCases (fun j₁ => ?_) (fun j₂ => ?_) j
-    · simp [matNatTensor_apply_castAdd_castAdd, matNatTensor_apply_castAdd_natAdd,
-        matNatTensor_apply_natAdd_castAdd, Matrix.mul_apply]
-    · simp [matNatTensor_apply_castAdd_castAdd, matNatTensor_apply_castAdd_natAdd,
-        matNatTensor_apply_natAdd_natAdd]
-    · simp [matNatTensor_apply_natAdd_castAdd, matNatTensor_apply_natAdd_natAdd,
-        matNatTensor_apply_castAdd_castAdd]
-    · simp [matNatTensor_apply_natAdd_castAdd, matNatTensor_apply_natAdd_natAdd,
-        matNatTensor_apply_castAdd_natAdd, Matrix.mul_apply]
-  tensor_assoc {m₁ n₁ m₂ n₂ m₃ n₃} A B C := by
-    ext i j
-    rw [homCast_matNat]
-    refine Fin.addCases (fun i₁ => ?_) (fun i₂₃ => ?_) i
-    · refine Fin.addCases (fun j₁ => ?_) (fun j₂₃ => ?_) j
-      · have hi : Fin.cast (Nat.add_assoc n₁ n₂ n₃).symm (Fin.castAdd (n₂ + n₃) i₁) =
-            Fin.castAdd n₃ (Fin.castAdd n₂ i₁) := by apply Fin.ext; simp
-        have hj : Fin.cast (Nat.add_assoc m₁ m₂ m₃).symm (Fin.castAdd (m₂ + m₃) j₁) =
-            Fin.castAdd m₃ (Fin.castAdd m₂ j₁) := by apply Fin.ext; simp
-        rw [hi, hj]; simp [matNatTensor_apply_castAdd_castAdd]
-      · refine Fin.addCases (fun j₂ => ?_) (fun j₃ => ?_) j₂₃
-        · have hi : Fin.cast (Nat.add_assoc n₁ n₂ n₃).symm (Fin.castAdd (n₂ + n₃) i₁) =
-              Fin.castAdd n₃ (Fin.castAdd n₂ i₁) := by apply Fin.ext; simp
-          have hj : Fin.cast (Nat.add_assoc m₁ m₂ m₃).symm (Fin.natAdd m₁ (Fin.castAdd m₃ j₂)) =
-              Fin.castAdd m₃ (Fin.natAdd m₁ j₂) := by apply Fin.ext; simp
-          rw [hi, hj]; simp [matNatTensor_apply_castAdd_castAdd, matNatTensor_apply_castAdd_natAdd]
-        · have hi : Fin.cast (Nat.add_assoc n₁ n₂ n₃).symm (Fin.castAdd (n₂ + n₃) i₁) =
-              Fin.castAdd n₃ (Fin.castAdd n₂ i₁) := by apply Fin.ext; simp
-          have hj : Fin.cast (Nat.add_assoc m₁ m₂ m₃).symm (Fin.natAdd m₁ (Fin.natAdd m₂ j₃)) =
-              Fin.natAdd (m₁ + m₂) j₃ := by apply Fin.ext; simp [Nat.add_assoc]
-          rw [hi, hj]; simp [matNatTensor_apply_castAdd_natAdd]
-    · refine Fin.addCases (fun i₂ => ?_) (fun i₃ => ?_) i₂₃
-      · refine Fin.addCases (fun j₁ => ?_) (fun j₂₃ => ?_) j
-        · have hi : Fin.cast (Nat.add_assoc n₁ n₂ n₃).symm (Fin.natAdd n₁ (Fin.castAdd n₃ i₂)) =
-              Fin.castAdd n₃ (Fin.natAdd n₁ i₂) := by apply Fin.ext; simp
-          have hj : Fin.cast (Nat.add_assoc m₁ m₂ m₃).symm (Fin.castAdd (m₂ + m₃) j₁) =
-              Fin.castAdd m₃ (Fin.castAdd m₂ j₁) := by apply Fin.ext; simp
-          rw [hi, hj]; simp [matNatTensor_apply_castAdd_castAdd, matNatTensor_apply_natAdd_castAdd]
-        · refine Fin.addCases (fun j₂ => ?_) (fun j₃ => ?_) j₂₃
-          · have hi : Fin.cast (Nat.add_assoc n₁ n₂ n₃).symm (Fin.natAdd n₁ (Fin.castAdd n₃ i₂)) =
-                Fin.castAdd n₃ (Fin.natAdd n₁ i₂) := by apply Fin.ext; simp
-            have hj : Fin.cast (Nat.add_assoc m₁ m₂ m₃).symm (Fin.natAdd m₁ (Fin.castAdd m₃ j₂)) =
-                Fin.castAdd m₃ (Fin.natAdd m₁ j₂) := by apply Fin.ext; simp
-            rw [hi, hj]
-            simp [matNatTensor_apply_castAdd_castAdd, matNatTensor_apply_natAdd_natAdd]
-          · have hi : Fin.cast (Nat.add_assoc n₁ n₂ n₃).symm (Fin.natAdd n₁ (Fin.castAdd n₃ i₂)) =
-                Fin.castAdd n₃ (Fin.natAdd n₁ i₂) := by apply Fin.ext; simp
-            have hj : Fin.cast (Nat.add_assoc m₁ m₂ m₃).symm (Fin.natAdd m₁ (Fin.natAdd m₂ j₃)) =
-                Fin.natAdd (m₁ + m₂) j₃ := by apply Fin.ext; simp [Nat.add_assoc]
-            rw [hi, hj]; simp [matNatTensor_apply_castAdd_natAdd, matNatTensor_apply_natAdd_natAdd]
-      · refine Fin.addCases (fun j₁ => ?_) (fun j₂₃ => ?_) j
-        · have hi : Fin.cast (Nat.add_assoc n₁ n₂ n₃).symm (Fin.natAdd n₁ (Fin.natAdd n₂ i₃)) =
-              Fin.natAdd (n₁ + n₂) i₃ := by apply Fin.ext; simp [Nat.add_assoc]
-          have hj : Fin.cast (Nat.add_assoc m₁ m₂ m₃).symm (Fin.castAdd (m₂ + m₃) j₁) =
-              Fin.castAdd m₃ (Fin.castAdd m₂ j₁) := by apply Fin.ext; simp
-          rw [hi, hj]; simp [matNatTensor_apply_natAdd_castAdd]
-        · refine Fin.addCases (fun j₂ => ?_) (fun j₃ => ?_) j₂₃
-          · have hi : Fin.cast (Nat.add_assoc n₁ n₂ n₃).symm (Fin.natAdd n₁ (Fin.natAdd n₂ i₃)) =
-                Fin.natAdd (n₁ + n₂) i₃ := by apply Fin.ext; simp [Nat.add_assoc]
-            have hj : Fin.cast (Nat.add_assoc m₁ m₂ m₃).symm (Fin.natAdd m₁ (Fin.castAdd m₃ j₂)) =
-                Fin.castAdd m₃ (Fin.natAdd m₁ j₂) := by apply Fin.ext; simp
-            rw [hi, hj]; simp [matNatTensor_apply_natAdd_castAdd, matNatTensor_apply_natAdd_natAdd]
-          · have hi : Fin.cast (Nat.add_assoc n₁ n₂ n₃).symm (Fin.natAdd n₁ (Fin.natAdd n₂ i₃)) =
-                Fin.natAdd (n₁ + n₂) i₃ := by apply Fin.ext; simp [Nat.add_assoc]
-            have hj : Fin.cast (Nat.add_assoc m₁ m₂ m₃).symm (Fin.natAdd m₁ (Fin.natAdd m₂ j₃)) =
-                Fin.natAdd (m₁ + m₂) j₃ := by apply Fin.ext; simp [Nat.add_assoc]
-            rw [hi, hj]; simp [matNatTensor_apply_natAdd_natAdd]
-  tensor_zero_left A := by
-    ext i j
-    rw [homCast_matNat]
-    have hi : Fin.cast (Nat.zero_add _).symm i = Fin.natAdd 0 i := by apply Fin.ext; simp
-    have hj : Fin.cast (Nat.zero_add _).symm j = Fin.natAdd 0 j := by apply Fin.ext; simp
-    rw [hi, hj, matNatTensor_apply_natAdd_natAdd]
-  tensor_zero_right A := by
-    ext i j
-    rw [homCast_matNat]
-    have hi : Fin.cast (Nat.add_zero _).symm i = Fin.castAdd 0 i := by apply Fin.ext; simp
-    have hj : Fin.cast (Nat.add_zero _).symm j = Fin.castAdd 0 j := by apply Fin.ext; simp
-    rw [hi, hj, matNatTensor_apply_castAdd_castAdd]
-  braid_natural {m₁ n₁ m₂ n₂} A B := by
-    ext i j
-    simp only [Matrix.mul_apply, matNatPermMatrix, mul_ite, mul_one, mul_zero, ite_mul,
-      one_mul, zero_mul]
-    have hLHS : (∑ k, if finEquivBraid n₁ n₂ k = i then matNatTensor A B k j else 0) =
-        matNatTensor A B ((finEquivBraid n₁ n₂).symm i) j := by
-      rw [Finset.sum_eq_single ((finEquivBraid n₁ n₂).symm i)]
-      · simp
-      · intro k _ hk
-        have hne : finEquivBraid n₁ n₂ k ≠ i :=
-          fun h => hk ((finEquivBraid n₁ n₂).injective (by simpa using h))
-        simp [hne]
-      · intro h; exact absurd (Finset.mem_univ _) h
-    have hRHS : (∑ k, if finEquivBraid m₁ m₂ j = k then matNatTensor B A i k else 0) =
-        matNatTensor B A i (finEquivBraid m₁ m₂ j) := by
-      rw [Finset.sum_eq_single (finEquivBraid m₁ m₂ j)]
-      · simp
-      · intro k _ hk; simp [Ne.symm hk]
-      · intro h; exact absurd (Finset.mem_univ _) h
-    rw [hLHS, hRHS]
-    refine Fin.addCases (fun i₂ => ?_) (fun i₁ => ?_) i <;>
-    refine Fin.addCases (fun j₁ => ?_) (fun j₂ => ?_) j
-    · have hi : (finEquivBraid n₁ n₂).symm (Fin.castAdd n₁ i₂) = Fin.natAdd n₁ i₂ := by
-        apply (finEquivBraid n₁ n₂).injective
-        rw [Equiv.apply_symm_apply, finEquivBraid_apply_natAdd]
-      simp [hi, finEquivBraid_apply_castAdd, matNatTensor_apply_natAdd_castAdd,
-        matNatTensor_apply_castAdd_natAdd]
-    · have hi : (finEquivBraid n₁ n₂).symm (Fin.castAdd n₁ i₂) = Fin.natAdd n₁ i₂ := by
-        apply (finEquivBraid n₁ n₂).injective
-        rw [Equiv.apply_symm_apply, finEquivBraid_apply_natAdd]
-      simp [hi, finEquivBraid_apply_natAdd, matNatTensor_apply_natAdd_natAdd,
-        matNatTensor_apply_castAdd_castAdd]
-    · have hi : (finEquivBraid n₁ n₂).symm (Fin.natAdd n₂ i₁) = Fin.castAdd n₂ i₁ := by
-        apply (finEquivBraid n₁ n₂).injective
-        rw [Equiv.apply_symm_apply, finEquivBraid_apply_castAdd]
-      simp [hi, finEquivBraid_apply_castAdd, matNatTensor_apply_castAdd_castAdd,
-        matNatTensor_apply_natAdd_natAdd]
-    · have hi : (finEquivBraid n₁ n₂).symm (Fin.natAdd n₂ i₁) = Fin.castAdd n₂ i₁ := by
-        apply (finEquivBraid n₁ n₂).injective
-        rw [Equiv.apply_symm_apply, finEquivBraid_apply_castAdd]
-      simp [hi, finEquivBraid_apply_natAdd, matNatTensor_apply_castAdd_natAdd,
-        matNatTensor_apply_natAdd_castAdd]
-  braid_symm m n := by
-    ext i j
-    simp only [Matrix.mul_apply, matNatPermMatrix, Matrix.one_apply, mul_ite, mul_one, mul_zero]
-    rw [Finset.sum_eq_single (finEquivBraid m n j)]
-    · have h : finEquivBraid n m (finEquivBraid m n j) = j :=
-        congrFun (FinSetPROP.braid_symm m n) j
-      simp only [↓reduceIte, h]
-      by_cases hij : i = j
-      · subst hij; simp
-      · simp [hij, Ne.symm hij]
-    · intro k _ hk; simp [Ne.symm hk]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  braid_hexagon m n k := by
-    ext i j
-    rw [homCast_matNat]
-    change matNatPermMatrix (finEquivBraid m (n + k)) (Fin.cast (Nat.add_assoc n k m).symm i)
-        (Fin.cast (Nat.add_assoc m n k) j) =
-      (homCast (Hom := fun a b => Matrix (Fin b) (Fin a) ℕ) (Nat.add_assoc n m k).symm rfl
-          (matNatTensor (1 : Matrix (Fin n) (Fin n) ℕ) (matNatPermMatrix (finEquivBraid m k))) *
-        matNatTensor (matNatPermMatrix (finEquivBraid m n)) (1 : Matrix (Fin k) (Fin k) ℕ)) i j
-    simp only [Matrix.mul_apply, homCast_matNat, Fin.cast_refl, id_eq]
-    have hhex : ∀ x : Fin ((m + n) + k),
-        Fin.cast (Nat.add_assoc n k m)
-          (finEquivBraid m (n + k) (Fin.cast (Nat.add_assoc m n k) x)) =
-        finFunTensor id (finEquivBraid m k)
-          (Fin.cast (Nat.add_assoc n m k) (finFunTensor (finEquivBraid m n) id x)) := by
-      intro x
-      apply Fin.ext
-      simp only [Fin.val_cast, finEquivBraid_apply_val, finFunTensor_apply_val, id_eq]
-      split_ifs <;> omega
-    have hR : ∀ y : Fin ((n + m) + k),
-        matNatTensor (matNatPermMatrix (finEquivBraid m n)) (1 : Matrix (Fin k) (Fin k) ℕ) y j =
-          if finFunTensor (finEquivBraid m n) id j = y then 1 else 0 := by
-      intro y
-      refine Fin.addCases (fun y₁ => ?_) (fun y₂ => ?_) y <;>
-      refine Fin.addCases (fun j₁ => ?_) (fun j₂ => ?_) j
-      · simp [matNatTensor_apply_castAdd_castAdd, matNatPermMatrix, finFunTensor_apply_castAdd]
-      · simp only [matNatTensor_apply_castAdd_natAdd, finFunTensor_apply_natAdd, id_eq]
-        have hne : Fin.natAdd (n + m) j₂ ≠ Fin.castAdd k y₁ := by
-          intro h; have := congrArg Fin.val h; simp at this; omega
-        simp [hne]
-      · simp only [matNatTensor_apply_natAdd_castAdd, finFunTensor_apply_castAdd]
-        have hne : Fin.castAdd k (finEquivBraid m n j₁) ≠ Fin.natAdd (n + m) y₂ := by
-          intro h; have := congrArg Fin.val h; simp at this; omega
-        simp [hne]
-      · simp [matNatTensor_apply_natAdd_natAdd, Matrix.one_apply, finFunTensor_apply_natAdd,
-          eq_comm]
-    have hL : ∀ y : Fin ((n + m) + k),
-        matNatTensor (1 : Matrix (Fin n) (Fin n) ℕ) (matNatPermMatrix (finEquivBraid m k))
-          i (Fin.cast (Nat.add_assoc n m k) y) =
-          if finFunTensor id (finEquivBraid m k) (Fin.cast (Nat.add_assoc n m k) y) = i
-          then 1 else 0 := by
-      intro y
-      generalize Fin.cast (Nat.add_assoc n m k) y = y'
-      refine Fin.addCases (fun i₁ => ?_) (fun i₂ => ?_) i <;>
-      refine Fin.addCases (fun y₁ => ?_) (fun y₂ => ?_) y'
-      · simp [matNatTensor_apply_castAdd_castAdd, Matrix.one_apply, finFunTensor_apply_castAdd,
-          eq_comm]
-      · simp only [matNatTensor_apply_castAdd_natAdd, finFunTensor_apply_natAdd]
-        have hne : Fin.natAdd n (finEquivBraid m k y₂) ≠ Fin.castAdd (k + m) i₁ := by
-          intro h; have := congrArg Fin.val h; simp at this; omega
-        simp [hne]
-      · simp only [matNatTensor_apply_natAdd_castAdd, finFunTensor_apply_castAdd, id_eq]
-        have hne : Fin.castAdd (k + m) y₁ ≠ Fin.natAdd n i₂ := by
-          intro h; have := congrArg Fin.val h; simp at this; omega
-        simp [hne]
-      · simp [matNatTensor_apply_natAdd_natAdd, matNatPermMatrix, finFunTensor_apply_natAdd]
-    rw [Finset.sum_eq_single (finFunTensor (finEquivBraid m n) id j)]
-    · rw [hR (finFunTensor (finEquivBraid m n) id j)]
-      simp only [↓reduceIte, mul_one]
-      rw [hL, ← hhex j]
-      dsimp only [matNatPermMatrix]
-      have hiff : (finEquivBraid m (n + k) (Fin.cast (Nat.add_assoc m n k) j) =
-          Fin.cast (Nat.add_assoc n k m).symm i) ↔
-          (Fin.cast (Nat.add_assoc n k m)
-            (finEquivBraid m (n + k) (Fin.cast (Nat.add_assoc m n k) j)) = i) := by
-        constructor <;> intro h
-        · rw [h]; apply Fin.ext; simp
-        · rw [← h]; apply Fin.ext; simp
-      by_cases hc : Fin.cast (Nat.add_assoc n k m)
-          (finEquivBraid m (n + k) (Fin.cast (Nat.add_assoc m n k) j)) = i
-      · simp [hiff.mpr hc]
-      · have hne : finEquivBraid m (n + k) (Fin.cast (Nat.add_assoc m n k) j) ≠
-            Fin.cast (Nat.add_assoc n k m).symm i := fun h => hc (hiff.mp h)
-        simp [hne, hc]
-    · intro y _ hy
-      rw [hR y]; simp [Ne.symm hy]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  dagger A := A.transpose
-  dagger_id _ := Matrix.transpose_one
-  dagger_comp A B := Matrix.transpose_mul B A
-  dagger_dagger A := Matrix.transpose_transpose A
-  dagger_tensor A B := by
-    ext i j
-    refine Fin.addCases (fun i₁ => ?_) (fun i₂ => ?_) i <;>
-    refine Fin.addCases (fun j₁ => ?_) (fun j₂ => ?_) j <;>
-    simp [Matrix.transpose_apply, matNatTensor_apply_castAdd_castAdd,
-      matNatTensor_apply_castAdd_natAdd, matNatTensor_apply_natAdd_castAdd,
-      matNatTensor_apply_natAdd_natAdd]
-  dagger_braid m n := by
-    ext i j
-    simp only [Matrix.transpose_apply, matNatPermMatrix]
-    have hiff : (finEquivBraid m n i = j) ↔ (finEquivBraid n m j = i) := by
-      constructor <;> intro h
-      · rw [← h]; exact congrFun (FinSetPROP.braid_symm m n) i
-      · rw [← h]; exact congrFun (FinSetPROP.braid_symm n m) j
-    by_cases hc : finEquivBraid n m j = i
-    · simp [hiff.mpr hc, hc]
-    · have hne : finEquivBraid m n i ≠ j := fun h => hc (hiff.mp h)
-      simp [hne, hc]
+matrix transpose dagger, defined as `MatAddTransposeDaggerPROP ℕ` (so `MatNatPROP.toPROP` is
+definitionally `MatAddPROP ℕ`). -/
+abbrev MatNatPROP : DaggerPROP.{0} := MatAddTransposeDaggerPROP ℕ
+
+/-- Block-diagonal tensor of natural-number matrices (alias for `addTensor`). -/
+abbrev matNatTensor {m₁ n₁ m₂ n₂ : ℕ}
+    (A : Matrix (Fin n₁) (Fin m₁) ℕ) (B : Matrix (Fin n₂) (Fin m₂) ℕ) :
+    Matrix (Fin (n₁ + n₂)) (Fin (m₁ + m₂)) ℕ :=
+  addTensor A B
+
+/-- Permutation matrix of a bijection `e : Fin m ≃ Fin n` over `ℕ` (alias for `permMatrix ℕ`). -/
+abbrev matNatPermMatrix {m n : ℕ} (e : Fin m ≃ Fin n) : Matrix (Fin n) (Fin m) ℕ :=
+  permMatrix ℕ e
 
 /-- Count the number of elements in the fiber `{(x : Fin k) | f x = i ∧ g x = j}` of a span. -/
 def spanFiberCard {m k n : ℕ} (g : Fin k → Fin m) (f : Fin k → Fin n) :
@@ -879,10 +573,10 @@ noncomputable def spanToMatNat : PROPFunctor SpanFinSetPROP.toPROP MatNatPROP.to
         apply Matrix.ext; intro i j
         change Fintype.card
             { x : Fin (k₁ + k₂) // finFunTensor f₁' f₂' x = i ∧ finFunTensor g₁' g₂' x = j } =
-          matNatTensor (spanFiberCard g₁' f₁') (spanFiberCard g₂' f₂') i j
+          addTensor (spanFiberCard g₁' f₁') (spanFiberCard g₂' f₂') i j
         refine Fin.addCases (fun i₁ => ?_) (fun i₂ => ?_) i <;>
         refine Fin.addCases (fun j₁ => ?_) (fun j₂ => ?_) j
-        · rw [matNatTensor_apply_castAdd_castAdd]
+        · rw [addTensor_apply_castAdd_castAdd]
           apply Fintype.card_congr
           exact
             { toFun := fun ⟨x, hxf, hxg⟩ =>
@@ -904,7 +598,7 @@ noncomputable def spanToMatNat : PROPFunctor SpanFinSetPROP.toPROP MatNatPROP.to
                   by simp [finFunTensor_apply_castAdd, hag]⟩
               left_inv := fun ⟨x, _, _⟩ => by apply Subtype.ext; apply Fin.ext; simp
               right_inv := fun ⟨a, _, _⟩ => by apply Subtype.ext; apply Fin.ext; simp }
-        · rw [matNatTensor_apply_castAdd_natAdd]
+        · rw [addTensor_apply_castAdd_natAdd]
           exact Fintype.card_eq_zero_iff.mpr ⟨fun ⟨x, hxf, hxg⟩ => by
             revert hxf hxg
             refine Fin.addCases (fun a _ hxg => ?_) (fun b hxf _ => ?_) x
@@ -912,7 +606,7 @@ noncomputable def spanToMatNat : PROPFunctor SpanFinSetPROP.toPROP MatNatPROP.to
               have := congrArg Fin.val hxg; simp at this; omega
             · simp only [finFunTensor_apply_natAdd] at hxf
               have := congrArg Fin.val hxf; simp at this; omega⟩
-        · rw [matNatTensor_apply_natAdd_castAdd]
+        · rw [addTensor_apply_natAdd_castAdd]
           exact Fintype.card_eq_zero_iff.mpr ⟨fun ⟨x, hxf, hxg⟩ => by
             revert hxf hxg
             refine Fin.addCases (fun a hxf _ => ?_) (fun b _ hxg => ?_) x
@@ -920,7 +614,7 @@ noncomputable def spanToMatNat : PROPFunctor SpanFinSetPROP.toPROP MatNatPROP.to
               have := congrArg Fin.val hxf; simp at this; omega
             · simp only [finFunTensor_apply_natAdd] at hxg
               have := congrArg Fin.val hxg; simp at this; omega⟩
-        · rw [matNatTensor_apply_natAdd_natAdd]
+        · rw [addTensor_apply_natAdd_natAdd]
           apply Fintype.card_congr
           exact
             { toFun := fun ⟨x, hxf, hxg⟩ =>
@@ -950,17 +644,17 @@ noncomputable def spanToMatNat : PROPFunctor SpanFinSetPROP.toPROP MatNatPROP.to
   map_braid m n := by
     apply Matrix.ext; intro i j
     change Fintype.card { x : Fin (n + m) // x = i ∧ finEquivBraid n m x = j } =
-      matNatPermMatrix (finEquivBraid m n) i j
-    dsimp only [matNatPermMatrix]
-    by_cases hij : finEquivBraid m n j = i
+      permMatrix ℕ (finEquivBraid m n) i j
+    rw [permMatrix_apply]
+    by_cases hij : i = finEquivBraid m n j
     · simp only [hij, ↓reduceIte]
       exact Fintype.card_eq_one_iff.mpr
-        ⟨⟨i, rfl, by rw [← hij]; exact congrFun (FinSetPROP.braid_symm m n) j⟩,
+        ⟨⟨finEquivBraid m n j, rfl, congrFun (FinSetPROP.braid_symm m n) j⟩,
           fun ⟨x, hx, _⟩ => Subtype.ext hx⟩
     · simp only [hij, ↓reduceIte]
       exact Fintype.card_eq_zero_iff.mpr ⟨fun ⟨x, hx1, hx2⟩ => by
         subst hx1
-        exact hij (by rw [← hx2]; exact congrFun (FinSetPROP.braid_symm n m) x)⟩
+        exact hij (by rw [← hx2]; exact (congrFun (FinSetPROP.braid_symm n m) x).symm)⟩
 
 /-- Inverse map `MatNatPROP.Hom m n → SpanFinSetPROP.Hom m n` constructing the finite span whose
 fiber over `(i, j)` has cardinality `A i j`. -/

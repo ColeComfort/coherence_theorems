@@ -9,6 +9,8 @@ public import Mathlib.LinearAlgebra.Matrix.ToLin
 public import CoherenceTheorems.Basic.PROP
 public import CoherenceTheorems.Basic.SelfDual
 public import CoherenceTheorems.Coherence.PermPROP
+public import CoherenceTheorems.Algebra.Frobenius
+public import CoherenceTheorems.Algebra.SelfDualPROP
 public import CoherenceTheorems.Semantics.CompletenessTransfer
 public import CoherenceTheorems.Semantics.MatPROP
 
@@ -25,14 +27,17 @@ commutative ring `R`, following Bonchi–Sobociński–Zanasi (*Interacting Hopf
   - `tensor S₁ S₂`: direct-sum product of linear relations via `Fin.castAdd` / `Fin.natAdd`
   - `braid m n`: graph of the wire-swapping isomorphism `finEquivBraid m n`
 * `LinRelDaggerPROP R`: relational converse `{(w, v) | (v, w) ∈ S}`
-* `SelfDualCompactCategory (LinRelPROP R).Obj` and
-  `SelfDualDaggerCompactCategory (LinRelDaggerPROP R).toPROP.Obj` via the diagonal cup
-  `{((), (v, v))}` and cap `{((v, v), ())}`
+* `SelfDualPROP (LinRelPROP R)` and `SelfDualDaggerPROP (LinRelDaggerPROP R)` via the diagonal cup
+  `{((), (v, v))}` and cap `{((v, v), ())}` (inducing diamond-free `SelfDualCompactCategory` and
+  `SelfDualDaggerCompactCategory` instances)
 * `graphFunctor R : PROPFunctor (MatAddPROP R) (LinRelPROP R)` sending `A ↦ {(v, A *ᵥ v)}`
   (proved faithful!)
 * `cographRel` (contravariant converse `{(A *ᵥ v, v)}`) and covariant
   `cographFunctor R : PROPFunctor (MatAddPROP R) (LinRelPROP R)` sending `A ↦ {(Aᵀ *ᵥ w, w)}`
   (proved faithful!)
+* `LinRelDaggerPROP.copyFrob R` and `LinRelDaggerPROP.addFrob R`: the two canonical
+  `SpecialCommDaggerFrobInPROP (LinRelDaggerPROP R)` structures (black copy/discard and white
+  addition/zero) underlying Interacting Hopf Algebras `IH_R`.
 -/
 
 @[expose] public section
@@ -514,7 +519,11 @@ theorem mem_linRel_eqToHom {R : Type u} [CommRing R] {X Y : (LinRelPROP R).Obj} 
   change (u, w) ∈ linRelId R X.val ↔ ∀ i : Fin X.val, w i = u i
   rw [mem_linRelId, funext_iff]
 
-instance instSelfDualCompactLinRel (R : Type u) [CommRing R] :
+/-- Direct `SelfDualCompactCategory` structure on `(LinRelPROP R).Obj` via `linRelCup` and
+`linRelCap` (kept as a non-instance `def` so `SelfDualPROP.toSelfDualCompactCategory` provides
+the unique diamond-free instance). -/
+@[instance_reducible]
+def instSelfDualCompactLinRel (R : Type u) [CommRing R] :
     SelfDualCompactCategory (LinRelPROP R).Obj where
   cup X := linRelCup R X.val
   cap X := linRelCap R X.val
@@ -673,15 +682,23 @@ instance instSelfDualCompactLinRel (R : Type u) [CommRing R] :
       simp only [finEquivBraid_apply_castAdd, finEquivBraid_apply_natAdd]
       exact (hw i).symm
 
-instance instSelfDualCompactLinRelDagger (R : Type u) [CommRing R] :
-    SelfDualCompactCategory (LinRelDaggerPROP R).toPROP.Obj :=
-  instSelfDualCompactLinRel R
+/-- Canonical `SelfDualPROP` instance on `LinRelPROP R` with diagonal cup `linRelCup R 1` and
+cap `linRelCap R 1`. -/
+instance LinRelPROP.instSelfDualPROP (R : Type u) [CommRing R] :
+    SelfDualPROP (LinRelPROP R) :=
+  @SelfDualPROP.ofObj (LinRelPROP R) (instSelfDualCompactLinRel R)
 
-instance instSelfDualDaggerCompactLinRel (R : Type u) [CommRing R] :
-    SelfDualDaggerCompactCategory (LinRelDaggerPROP R).toPROP.Obj where
-  dagger_cup X := by
+/-- Canonical `SelfDualPROP` instance on `(LinRelDaggerPROP R).toPROP`. -/
+instance LinRelDaggerPROP.instSelfDualPROP (R : Type u) [CommRing R] :
+    SelfDualPROP (LinRelDaggerPROP R).toPROP :=
+  LinRelPROP.instSelfDualPROP R
+
+/-- Canonical `SelfDualDaggerPROP` instance on `LinRelDaggerPROP R`. -/
+instance LinRelDaggerPROP.instSelfDualDaggerPROP (R : Type u) [CommRing R] :
+    SelfDualDaggerPROP (LinRelDaggerPROP R) where
+  dagger_cup := by
     apply Submodule.ext; rintro ⟨v, u⟩
-    change (v, u) ∈ linRelConverse (linRelCup R X.val) ↔ (v, u) ∈ linRelCap R X.val
+    change (v, u) ∈ linRelConverse (linRelCup R 1) ↔ (v, u) ∈ linRelCap R 1
     rfl
 
 end SelfDualLinRel
@@ -879,5 +896,155 @@ theorem cographFunctor_isFaithful (R : Type u) [CommRing R] :
   exact hEq
 
 end GraphCograph
+
+/-! ### Canonical Special Commutative Dagger Frobenius Algebras in `LinRelDaggerPROP R` -/
+
+section FrobeniusAlgebras
+
+private theorem mem_copyMul {R : Type u} [CommRing R] {u : Fin 2 → R} {w : Fin 1 → R} :
+    (u, w) ∈ cographRel (addMul R)ᵀ ↔ u 0 = w 0 ∧ u 1 = w 0 := by
+  rw [mem_cographRel]
+  constructor
+  · intro h
+    exact ⟨by simpa [addMul, Matrix.mulVec, dotProduct] using congrFun h 0,
+      by simpa [addMul, Matrix.mulVec, dotProduct] using congrFun h 1⟩
+  · rintro ⟨h0, h1⟩
+    funext i
+    fin_cases i
+    · simpa [addMul, Matrix.mulVec, dotProduct] using h0
+    · simpa [addMul, Matrix.mulVec, dotProduct] using h1
+
+private theorem mem_addMul_graph {R : Type u} [CommRing R] {u : Fin 2 → R} {w : Fin 1 → R} :
+    (u, w) ∈ graphRel (addMul R) ↔ w 0 = u 0 + u 1 := by
+  rw [mem_graphRel]
+  constructor
+  · intro h
+    simpa [addMul, Matrix.mulVec, dotProduct, Fin.sum_univ_two] using congrFun h 0
+  · intro h
+    funext i
+    fin_cases i
+    simpa [addMul, Matrix.mulVec, dotProduct, Fin.sum_univ_two] using h
+
+/-- The canonical **"black" (copy/discard)** special commutative dagger Frobenius algebra in
+`LinRelDaggerPROP R`:
+* `μ : 2 ⟶ 1` equates `(x, x) ↦ x` (`cographRel (addComul R)`)
+* `η : 0 ⟶ 1` introduces any `() ↦ x` (`cographRel (addCounit R)`)
+* `δ = μ† : 1 ⟶ 2` copies `x ↦ (x, x)` (`graphRel (addComul R)`)
+* `ε = η† : 1 ⟶ 0` discards `x ↦ ()` (`graphRel (addCounit R)`). -/
+def LinRelDaggerPROP.copyFrob (R : Type u) [CommRing R] :
+    SpecialCommDaggerFrobInPROP (LinRelDaggerPROP R) :=
+  SpecialCommDaggerFrobInPROP.ofCommMon
+    ((MatAddPROP.commMon R).map (cographFunctor R))
+    (by
+      apply Submodule.ext; rintro ⟨u, w⟩
+      change (u, w) ∈ linRelComp (n := 3)
+          (linRelTensor (linRelConverse (cographRel (addMul R)ᵀ)) (linRelId R 1))
+          (linRelTensor (linRelId R 1) (cographRel (addMul R)ᵀ)) ↔
+        (u, w) ∈ linRelComp (cographRel (addMul R)ᵀ) (linRelConverse (cographRel (addMul R)ᵀ))
+      rw [mem_linRelComp, mem_linRelComp]
+      have hL : ∀ v : Fin 3 → R,
+          ((u, v) ∈ linRelTensor (linRelConverse (cographRel (addMul R)ᵀ)) (linRelId R 1) ∧
+            (v, w) ∈ linRelTensor (linRelId R 1) (cographRel (addMul R)ᵀ)) ↔
+          ((v 0 = u 0 ∧ v 1 = u 0) ∧ v 2 = u 1) ∧ (w 0 = v 0 ∧ (v 1 = w 1 ∧ v 2 = w 1)) := by
+        intro v
+        refine and_congr ?_ ?_
+        · change ((fun i => u (Fin.castAdd 1 i)), (fun i => v (Fin.castAdd 1 i))) ∈
+              linRelConverse (cographRel (addMul R)ᵀ) ∧
+            ((fun j => u (Fin.natAdd 1 j)), (fun j => v (Fin.natAdd 2 j))) ∈ linRelId R 1 ↔ _
+          rw [mem_linRelConverse, mem_copyMul, mem_linRelId, funext_iff]
+          exact ⟨fun ⟨h1, h2⟩ => ⟨h1, h2 0⟩,
+            fun ⟨h1, h2⟩ => ⟨h1, fun i => by fin_cases i; exact h2⟩⟩
+        · change ((fun i => v (Fin.castAdd 2 i)), (fun i => w (Fin.castAdd 1 i))) ∈ linRelId R 1 ∧
+            ((fun j => v (Fin.natAdd 1 j)), (fun j => w (Fin.natAdd 1 j))) ∈
+              cographRel (addMul R)ᵀ ↔ _
+          rw [mem_linRelId, funext_iff, mem_copyMul]
+          exact ⟨fun ⟨h1, h2⟩ => ⟨h1 0, h2⟩,
+            fun ⟨h1, h2⟩ => ⟨fun i => by fin_cases i; exact h1, h2⟩⟩
+      simp_rw [hL, mem_linRelConverse, mem_copyMul]
+      constructor
+      · rintro ⟨v, ⟨⟨hv0, hv1⟩, hv2⟩, ⟨hw0, hw10, hw11⟩⟩
+        refine ⟨fun _ => u 0, ⟨rfl, ?_⟩, ⟨?_, ?_⟩⟩
+        · exact hv2.symm.trans (hw11.trans (hw10.symm.trans hv1))
+        · exact hw0.trans hv0
+        · exact hw10.symm.trans hv1
+      · rintro ⟨v', ⟨hu0, hu1⟩, ⟨hw0, hw1⟩⟩
+        exact ⟨fun _ => v' 0, ⟨⟨hu0.symm, hu0.symm⟩, hu1.symm⟩, ⟨hw0, hw1.symm, hw1.symm⟩⟩)
+    (by
+      apply Submodule.ext; rintro ⟨u, w⟩
+      change (u, w) ∈ linRelComp (linRelConverse (cographRel (addMul R)ᵀ))
+          (cographRel (addMul R)ᵀ) ↔
+        (u, w) ∈ linRelId R 1
+      simp only [mem_linRelComp, mem_linRelConverse, mem_linRelId, mem_copyMul]
+      constructor
+      · rintro ⟨v, ⟨hv0, _⟩, ⟨hw0, _⟩⟩
+        funext i; fin_cases i
+        exact hw0.symm.trans hv0
+      · rintro rfl
+        exact ⟨fun _ => w 0, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩)
+
+/-- The canonical **"white" (addition/zero)** special commutative dagger Frobenius algebra in
+`LinRelDaggerPROP R`:
+* `μ : 2 ⟶ 1` adds `(x, y) ↦ x + y` (`graphRel (addMul R)`)
+* `η : 0 ⟶ 1` introduces zero `() ↦ 0` (`graphRel (addUnit R)`)
+* `δ = μ† : 1 ⟶ 2` splits `z ↦ (x, y)` with `x + y = z` (`cographRel (addMul R)`)
+* `ε = η† : 1 ⟶ 0` tests zero `0 ↦ ()` (`cographRel (addUnit R)`). -/
+def LinRelDaggerPROP.addFrob (R : Type u) [CommRing R] :
+    SpecialCommDaggerFrobInPROP (LinRelDaggerPROP R) :=
+  SpecialCommDaggerFrobInPROP.ofCommMon
+    ((MatAddPROP.commMon R).map (graphFunctor R))
+    (by
+      apply Submodule.ext; rintro ⟨u, w⟩
+      change (u, w) ∈ linRelComp (n := 3)
+          (linRelTensor (linRelConverse (graphRel (addMul R))) (linRelId R 1))
+          (linRelTensor (linRelId R 1) (graphRel (addMul R))) ↔
+        (u, w) ∈ linRelComp (graphRel (addMul R)) (linRelConverse (graphRel (addMul R)))
+      rw [mem_linRelComp, mem_linRelComp]
+      have hL : ∀ v : Fin 3 → R,
+          ((u, v) ∈ linRelTensor (linRelConverse (graphRel (addMul R))) (linRelId R 1) ∧
+            (v, w) ∈ linRelTensor (linRelId R 1) (graphRel (addMul R))) ↔
+          (u 0 = v 0 + v 1 ∧ v 2 = u 1) ∧ (w 0 = v 0 ∧ w 1 = v 1 + v 2) := by
+        intro v
+        refine and_congr ?_ ?_
+        · change ((fun i => u (Fin.castAdd 1 i)), (fun i => v (Fin.castAdd 1 i))) ∈
+              linRelConverse (graphRel (addMul R)) ∧
+            ((fun j => u (Fin.natAdd 1 j)), (fun j => v (Fin.natAdd 2 j))) ∈ linRelId R 1 ↔ _
+          rw [mem_linRelConverse, mem_addMul_graph, mem_linRelId, funext_iff]
+          exact ⟨fun ⟨h1, h2⟩ => ⟨h1, h2 0⟩,
+            fun ⟨h1, h2⟩ => ⟨h1, fun i => by fin_cases i; exact h2⟩⟩
+        · change ((fun i => v (Fin.castAdd 2 i)), (fun i => w (Fin.castAdd 1 i))) ∈ linRelId R 1 ∧
+            ((fun j => v (Fin.natAdd 1 j)), (fun j => w (Fin.natAdd 1 j))) ∈
+              graphRel (addMul R) ↔ _
+          rw [mem_linRelId, funext_iff, mem_addMul_graph]
+          exact ⟨fun ⟨h1, h2⟩ => ⟨h1 0, h2⟩,
+            fun ⟨h1, h2⟩ => ⟨fun i => by fin_cases i; exact h1, h2⟩⟩
+      simp_rw [hL, mem_linRelConverse, mem_addMul_graph]
+      constructor
+      · rintro ⟨v, ⟨hu0, hv2⟩, ⟨hw0, hw1⟩⟩
+        refine ⟨fun _ => u 0 + u 1, rfl, ?_⟩
+        rw [hu0, ← hv2, hw0, hw1, add_assoc]
+      · rintro ⟨v', hu, hw⟩
+        have hsum : u 0 + u 1 = w 0 + w 1 := hu.symm.trans hw
+        let v : Fin 3 → R := ![w 0, u 0 - w 0, u 1]
+        refine ⟨v, ⟨?_, rfl⟩, ⟨rfl, ?_⟩⟩
+        · simp [v]
+        · simp only [v, Matrix.cons_val_one, Matrix.cons_val_two]
+          calc
+            w 1 = w 0 + w 1 - w 0 := (add_sub_cancel_left (w 0) (w 1)).symm
+            _ = u 0 + u 1 - w 0 := by rw [← hsum]
+            _ = u 0 - w 0 + u 1 := by ring)
+    (by
+      apply Submodule.ext; rintro ⟨u, w⟩
+      change (u, w) ∈ linRelComp (linRelConverse (graphRel (addMul R)))
+          (graphRel (addMul R)) ↔
+        (u, w) ∈ linRelId R 1
+      simp only [mem_linRelComp, mem_linRelConverse, mem_linRelId, mem_addMul_graph]
+      constructor
+      · rintro ⟨v, hu, hw⟩
+        funext i; fin_cases i
+        exact hw.trans hu.symm
+      · rintro rfl
+        refine ⟨![w 0, 0], ?_, ?_⟩ <;> simp)
+
+end FrobeniusAlgebras
 
 end CoherenceTheorems

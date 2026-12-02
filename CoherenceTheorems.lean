@@ -11,6 +11,7 @@ public import CoherenceTheorems.Basic.CompactClosed
 public import CoherenceTheorems.Basic.SelfDual
 public import CoherenceTheorems.Basic.PROP
 public import CoherenceTheorems.Basic.PresentedPROP
+public import CoherenceTheorems.Algebra
 public import CoherenceTheorems.Coherence.PermPROP
 public import CoherenceTheorems.Coherence.FinSetPROP
 public import CoherenceTheorems.Coherence.ComposingPROPs

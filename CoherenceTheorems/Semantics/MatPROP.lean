@@ -12,6 +12,8 @@ public import Mathlib.LinearAlgebra.Matrix.Kronecker
 public import CoherenceTheorems.Basic.PROP
 public import CoherenceTheorems.Basic.SelfDual
 public import CoherenceTheorems.Coherence.PermPROP
+public import CoherenceTheorems.Algebra.Frobenius
+public import CoherenceTheorems.Algebra.SelfDualPROP
 
 /-!
 # Matrix PROPs: Additive (`MatAddPROP`) and Tensor-Power (`QuditMatPROP`)
@@ -490,6 +492,40 @@ theorem addBialg_unit_counit :
       (MatAddPROP R).id 0 := by
   apply Matrix.ext; intro i _; exact i.elim0
 
+/-- Canonical commutative monoid `(addMul R, addUnit R)` in `MatAddPROP R`. -/
+def MatAddPROP.commMon : CommMonInPROP (MatAddPROP R) where
+  μ := addMul R
+  η := addUnit R
+  mul_assoc := by simpa [homCast_rfl] using addMul_assoc R
+  unit_left := by simpa [homCast_rfl] using addMul_unit_left R
+  unit_right := by simpa [homCast_rfl] using addMul_unit_right R
+  mul_comm := addMul_comm R
+
+/-- Canonical commutative comonoid `(addComul R, addCounit R)` in `MatAddPROP R`. -/
+def MatAddPROP.commComon : CommComonInPROP (MatAddPROP R) where
+  δ := addComul R
+  ε := addCounit R
+  comul_assoc := by simpa [homCast_rfl] using addComul_coassoc R
+  counit_left := by simpa [homCast_rfl] using addComul_counit_left R
+  counit_right := by simpa [homCast_rfl] using addComul_counit_right R
+  comul_comm := addComul_cocomm R
+
+/-- Canonical commutative bialgebra `(addMul R, addUnit R, addComul R, addCounit R)`
+in `MatAddPROP R`. -/
+def MatAddPROP.commBialg : CommBialgInPROP (MatAddPROP R) where
+  toCommMonInPROP := MatAddPROP.commMon R
+  toCommComonInPROP := MatAddPROP.commComon R
+  bialg := by
+    have hb0 : finEquivBraid 1 1 0 = 1 := by decide
+    have hb1 : finEquivBraid 1 1 1 = 0 := by decide
+    apply Matrix.ext; intro i j
+    fin_cases i <;> fin_cases j <;>
+      simp [MatAddPROP.commMon, MatAddPROP.commComon, MatAddPROP, addMul, addComul, addBraid,
+        permMatrix, Matrix.mul_apply, Fin.sum_univ_four, addTensor_apply_val, hb0, hb1]
+  mul_counit := addBialg_mul_counit R
+  unit_comul := addBialg_unit_comul R
+  unit_counit := addBialg_unit_counit R
+
 end MatAdd
 
 /-! ### 2. Tensor-Power (Kronecker) Matrix PROP (`QuditMatPROP`) -/
@@ -862,7 +898,11 @@ theorem quditMat_eqToHom_mul {R : Type u} [CommSemiring R] {d : ℕ}
   rw [eqToHom_refl, Category.comp_id]
   rfl
 
-instance instSelfDualCompactQuditMat (R : Type u) [CommSemiring R] (d : ℕ) :
+/-- Direct `SelfDualCompactCategory` structure on `(QuditMatPROP R d).Obj` via `quditCup` and
+`quditCap` (kept as a non-instance `def` so `SelfDualPROP.toSelfDualCompactCategory` provides the
+unique diamond-free instance). -/
+@[instance_reducible]
+def instSelfDualCompactQuditMat (R : Type u) [CommSemiring R] (d : ℕ) :
     SelfDualCompactCategory (QuditMatPROP R d).Obj where
   cup X := quditCup R d X.val
   cap X := quditCap R d X.val
@@ -1047,13 +1087,32 @@ instance instSelfDualCompactQuditMat (R : Type u) [CommSemiring R] (d : ℕ) :
     rw [quditBraidEquiv_apply_prod, quditCup_apply_prod, quditCup_apply_prod]
     simp [eq_comm]
 
-instance instSelfDualCompactQuditMatDagger (R : Type u) [CommSemiring R] [StarRing R] (d : ℕ) :
-    SelfDualCompactCategory (QuditMatDaggerPROP R d).toPROP.Obj :=
-  instSelfDualCompactQuditMat R d
+/-- Canonical `SelfDualPROP` instance on `QuditMatPROP R d` with the Bell-state cup `quditCup R d 1`
+and Bell-effect cap `quditCap R d 1`. -/
+instance QuditMatPROP.instSelfDualPROP (R : Type u) [CommSemiring R] (d : ℕ) :
+    SelfDualPROP (QuditMatPROP R d) :=
+  @SelfDualPROP.ofObj (QuditMatPROP R d) (instSelfDualCompactQuditMat R d)
 
-instance instSelfDualDaggerCompactQuditMat (R : Type u) [CommSemiring R] [StarRing R] (d : ℕ) :
-    SelfDualDaggerCompactCategory (QuditMatDaggerPROP R d).toPROP.Obj where
-  dagger_cup X := quditCup_conjTranspose R d X.val
+/-- Canonical `SelfDualPROP` instance on `(QuditMatDaggerPROP R d).toPROP`. -/
+instance QuditMatDaggerPROP.instSelfDualPROP (R : Type u) [CommSemiring R] [StarRing R] (d : ℕ) :
+    SelfDualPROP (QuditMatDaggerPROP R d).toPROP :=
+  QuditMatPROP.instSelfDualPROP R d
+
+/-- Canonical `SelfDualDaggerPROP` instance on `QuditMatDaggerPROP R d`. -/
+instance QuditMatDaggerPROP.instSelfDualDaggerPROP (R : Type u) [CommSemiring R] [StarRing R]
+    (d : ℕ) :
+    SelfDualDaggerPROP (QuditMatDaggerPROP R d) where
+  dagger_cup := quditCup_conjTranspose R d 1
+
+/-- Canonical `SelfDualPROP` instance on `(QuditMatTransposeDaggerPROP R d).toPROP`. -/
+instance QuditMatTransposeDaggerPROP.instSelfDualPROP (R : Type u) [CommSemiring R] (d : ℕ) :
+    SelfDualPROP (QuditMatTransposeDaggerPROP R d).toPROP :=
+  QuditMatPROP.instSelfDualPROP R d
+
+/-- Canonical `SelfDualDaggerPROP` instance on `QuditMatTransposeDaggerPROP R d`. -/
+instance QuditMatTransposeDaggerPROP.instSelfDualDaggerPROP (R : Type u) [CommSemiring R] (d : ℕ) :
+    SelfDualDaggerPROP (QuditMatTransposeDaggerPROP R d) where
+  dagger_cup := quditCup_transpose R d 1
 
 /-- Closed loop scalar on `n` wires in `QuditMatPROP R d`: `cup n ≫ cap n = d ^ n • 1`. -/
 theorem quditCup_comp_cap (R : Type u) [CommSemiring R] (d n : ℕ) :
@@ -1072,13 +1131,52 @@ theorem quditCup_comp_cap_one (R : Type u) [CommSemiring R] (d : ℕ) :
       (d : R) • (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R) := by
   simpa using quditCup_comp_cap R d 1
 
+/-- Parallel cups composed with parallel caps in `QuditMatPROP R d` equal `d ^ n • 1`. -/
+theorem qudit_cups_comp_caps (R : Type u) [CommSemiring R] (d n : ℕ) :
+    (QuditMatPROP R d).comp
+      (SelfDualPROP.cups (QuditMatPROP R d) n)
+      (SelfDualPROP.caps (QuditMatPROP R d) n) =
+      (d ^ n : R) • (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R) := by
+  induction n with
+  | zero =>
+    change (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R) * 1 = (d ^ 0 : R) • 1
+    have h0 : (d : R) ^ 0 = 1 := pow_zero (d : R)
+    rw [h0, one_smul, Matrix.mul_one]
+  | succ n ih =>
+    unfold SelfDualPROP.cups SelfDualPROP.caps
+    rw [homCast_comp, (QuditMatPROP R d).tensor_comp, ih]
+    have hcup : SelfDualPROP.cup (P := QuditMatPROP R d) = quditCup R d 1 := rfl
+    have hcap : SelfDualPROP.cap (P := QuditMatPROP R d) = quditCap R d 1 := rfl
+    rw [hcup, hcap, quditCup_comp_cap_one]
+    apply Matrix.ext; intro u v
+    have huv : u = v := fin_pow_zero_subsingleton d u v
+    subst huv
+    change quditTensor
+        ((d ^ n : R) • (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R))
+        ((d : R) • (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R)) u u =
+      ((d ^ (n + 1) : R) • (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R)) u u
+    have hu : u = quditProdEquiv d 0 0 (u, u) := fin_pow_zero_subsingleton d _ _
+    conv_lhs => rw [hu]
+    rw [quditTensor_apply_prod]
+    change ((d ^ n : R) * (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R) u u) *
+        ((d : R) * (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R) u u) =
+      (d ^ (n + 1) : R) * (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R) u u
+    simp [pow_succ]
+
 /-- Categorical loop scalar `cup X ≫ cap X` in `(QuditMatPROP R d).Obj` equals `d ^ X.val • 1`. -/
 theorem qudit_loop_eq_dim (R : Type u) [CommSemiring R] (d : ℕ)
     (X : (QuditMatPROP R d).Obj) :
     (SelfDualCompactCategory.cup X ≫ SelfDualCompactCategory.cap X :
       (QuditMatPROP R d).Hom 0 0) =
-      (d ^ X.val : R) • (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R) :=
-  quditCup_comp_cap R d X.val
+      (d ^ X.val : R) • (1 : Matrix (Fin (d ^ 0)) (Fin (d ^ 0)) R) := by
+  change (QuditMatPROP R d).comp
+    (SelfDualPROP.cupN (QuditMatPROP R d) X.val)
+    (SelfDualPROP.capN (QuditMatPROP R d) X.val) = _
+  unfold SelfDualPROP.cupN SelfDualPROP.capN
+  rw [(QuditMatPROP R d).assoc, ← (QuditMatPROP R d).assoc (PermPROP.permHom _ _),
+    ← PermPROP.permHom_trans, Equiv.self_trans_symm, PermPROP.permHom_refl,
+    (QuditMatPROP R d).id_comp]
+  exact qudit_cups_comp_caps R d X.val
 
 end QuditMat
 

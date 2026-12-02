@@ -6,17 +6,15 @@ Authors: CoherenceTheorems contributors
 module
 
 public import CoherenceTheorems.Coherence.PermPROP
+public import CoherenceTheorems.Algebra.Frobenius
 
 /-!
 # The Finite-Set PROP (`FinSetPROP`), Its Opposite (`FinSetOpPROP`), and Coherence
 
 This file defines:
-* `PROP.op`: the opposite PROP of any bundled `PROP`.
 * `FinSetPROP : PROP.{0}`: morphisms `m ⟶ n` are functions `Fin m → Fin n`, composed in
   diagrammatic order (`g ∘ f`), with disjoint-union tensor product and block-swap braiding.
 * `FinSetOpPROP : PROP.{0}`: the opposite PROP `FinSetPROP.op` (`Hom m n := Fin n → Fin m`).
-* `CommMonInPROP P` and `CommComonInPROP P`: commutative monoid and commutative comonoid
-  objects in an arbitrary PROP `P`.
 * **Initiality of `FinSetPROP` (`FinSetPROP.elim` / `FinSetPROP.elim_unique`)**: for any
   commutative monoid `M` in `P`, there is a unique `PROPFunctor FinSetPROP P` sending the
   canonical merge `Fin 2 → Fin 1` to `M.μ` and unit `Fin 0 → Fin 1` to `M.η`.
@@ -31,84 +29,6 @@ universe u u₁ u₂
 open CategoryTheory MonoidalCategory BraidedCategory
 
 namespace CoherenceTheorems
-
-/-! ### Opposite PROP -/
-
-namespace PROP
-
-private theorem homCast_op {P : PROP.{u}} {m₁ m₂ n₁ n₂ : ℕ}
-    (hm : m₁ = m₂) (hn : n₁ = n₂) (f : P.Hom n₁ m₁) :
-    homCast (Hom := fun a b => P.Hom b a) hm hn f = homCast (Hom := P.Hom) hn hm f := by
-  subst hm; subst hn; rfl
-
-/-- The opposite of a bundled PROP: reverses composition and braiding while preserving tensor. -/
-def op (P : PROP.{u}) : PROP.{u} where
-  Hom m n := P.Hom n m
-  id n := P.id n
-  comp f g := P.comp g f
-  tensor f g := P.tensor f g
-  braid m n := P.braid n m
-  id_comp f := P.comp_id f
-  comp_id f := P.id_comp f
-  assoc f g h := (P.assoc h g f).symm
-  tensor_id m n := P.tensor_id m n
-  tensor_comp f₁ g₁ f₂ g₂ := P.tensor_comp g₁ f₁ g₂ f₂
-  tensor_assoc f₁ f₂ f₃ := by
-    rw [homCast_op]; exact P.tensor_assoc f₁ f₂ f₃
-  tensor_zero_left f := by
-    rw [homCast_op]; exact P.tensor_zero_left f
-  tensor_zero_right f := by
-    rw [homCast_op]; exact P.tensor_zero_right f
-  braid_natural f g := (P.braid_natural g f).symm
-  braid_symm m n := P.braid_symm m n
-  braid_hexagon m n k := by
-    rw [homCast_op, homCast_op]
-    -- Invert both sides of `P.braid_hexagon m n k` using `P.braid_symm`.
-    let L : P.Hom (m + n + k) (n + (k + m)) :=
-      homCast (Nat.add_assoc m n k).symm (Nat.add_assoc n k m) (P.braid m (n + k))
-    let Li : P.Hom (n + (k + m)) (m + n + k) :=
-      homCast (Nat.add_assoc n k m) (Nat.add_assoc m n k).symm (P.braid (n + k) m)
-    let R : P.Hom (m + n + k) (n + (k + m)) :=
-      P.comp (P.tensor (P.braid m n) (P.id k))
-        (homCast (Nat.add_assoc n m k).symm rfl (P.tensor (P.id n) (P.braid m k)))
-    let Ri : P.Hom (n + (k + m)) (m + n + k) :=
-      P.comp (homCast rfl (Nat.add_assoc n m k).symm (P.tensor (P.id n) (P.braid k m)))
-        (P.tensor (P.braid n m) (P.id k))
-    have hLR : L = R := P.braid_hexagon m n k
-    have hLiL : P.comp Li L = P.id (n + (k + m)) := by
-      dsimp only [Li, L]
-      rw [PermPROP.homCast_comp, P.braid_symm, PermPROP.homCast_id]
-    have hRRi : P.comp R Ri = P.id (m + n + k) := by
-      dsimp only [R, Ri]
-      rw [P.assoc]
-      have hmid : P.comp
-          (homCast (Nat.add_assoc n m k).symm rfl (P.tensor (P.id n) (P.braid m k)))
-          (P.comp (homCast rfl (Nat.add_assoc n m k).symm (P.tensor (P.id n) (P.braid k m)))
-            (P.tensor (P.braid n m) (P.id k))) =
-          P.tensor (P.braid n m) (P.id k) := by
-        rw [← P.assoc, PermPROP.homCast_comp, P.tensor_comp, P.id_comp, P.braid_symm,
-          P.tensor_id, PermPROP.homCast_id, P.id_comp]
-      rw [hmid, P.tensor_comp, P.braid_symm, P.id_comp, P.tensor_id]
-    change Li = Ri
-    calc
-      Li = P.comp Li (P.id (m + n + k)) := (P.comp_id Li).symm
-      _ = P.comp Li (P.comp R Ri) := by rw [hRRi]
-      _ = P.comp (P.comp Li L) Ri := by rw [← hLR, ← P.assoc]
-      _ = Ri := by rw [hLiL, P.id_comp]
-
-end PROP
-
-namespace PROPFunctor
-
-/-- Opposite of a PROP functor. -/
-def op {P : PROP.{u₁}} {Q : PROP.{u₂}} (F : PROPFunctor P Q) : PROPFunctor P.op Q.op where
-  map f := F.map f
-  map_id n := F.map_id n
-  map_comp f g := F.map_comp g f
-  map_tensor f g := F.map_tensor f g
-  map_braid m n := F.map_braid n m
-
-end PROPFunctor
 
 /-! ### Parallel Tensor of Functions on `Fin` -/
 
@@ -257,51 +177,6 @@ theorem permPROP_elim_finSetOpPROP_map {m n : ℕ} (e : Fin m ≃ Fin n) :
   have hF : F = PermPROP.elim FinSetOpPROP := PermPROP.elim_unique FinSetOpPROP F
   exact (congrArg (fun G : PROPFunctor PermPROP FinSetOpPROP => G.map e) hF).symm
 
-/-! ### Commutative Monoids and Comonoids in an Arbitrary PROP -/
-
-/-- A commutative monoid object in an arbitrary PROP `P`. -/
-structure CommMonInPROP (P : PROP.{u}) where
-  /-- Binary multiplication `2 ⟶ 1`. -/
-  μ : P.Hom 2 1
-  /-- Unit `0 ⟶ 1`. -/
-  η : P.Hom 0 1
-  /-- Associativity `(μ ⊗ id 1) ≫ μ = (id 1 ⊗ μ) ≫ μ`. -/
-  mul_assoc : P.comp (P.tensor μ (P.id 1)) μ = P.comp (P.tensor (P.id 1) μ) μ
-  /-- Left unit `(η ⊗ id 1) ≫ μ = id 1`. -/
-  unit_left : P.comp (P.tensor η (P.id 1)) μ = P.id 1
-  /-- Right unit `(id 1 ⊗ η) ≫ μ = id 1`. -/
-  unit_right : P.comp (P.tensor (P.id 1) η) μ = P.id 1
-  /-- Commutativity `braid 1 1 ≫ μ = μ`. -/
-  mul_comm : P.comp (P.braid 1 1) μ = μ
-
-/-- A commutative comonoid object in an arbitrary PROP `P`. -/
-structure CommComonInPROP (P : PROP.{u}) where
-  /-- Binary comultiplication `1 ⟶ 2`. -/
-  δ : P.Hom 1 2
-  /-- Counit `1 ⟶ 0`. -/
-  ε : P.Hom 1 0
-  /-- Coassociativity `δ ≫ (δ ⊗ id 1) = δ ≫ (id 1 ⊗ δ)`. -/
-  comul_assoc : P.comp δ (P.tensor δ (P.id 1)) = P.comp δ (P.tensor (P.id 1) δ)
-  /-- Left counit `δ ≫ (ε ⊗ id 1) = id 1`. -/
-  counit_left : P.comp δ (P.tensor ε (P.id 1)) = P.id 1
-  /-- Right counit `δ ≫ (id 1 ⊗ ε) = id 1`. -/
-  counit_right : P.comp δ (P.tensor (P.id 1) ε) = P.id 1
-  /-- Cocommutativity `δ ≫ braid 1 1 = δ`. -/
-  comul_comm : P.comp δ (P.braid 1 1) = δ
-
-namespace CommComonInPROP
-
-/-- View a commutative comonoid in `P` as a commutative monoid in `P.op`. -/
-def toOp {P : PROP.{u}} (C : CommComonInPROP P) : CommMonInPROP P.op where
-  μ := C.δ
-  η := C.ε
-  mul_assoc := C.comul_assoc
-  unit_left := C.counit_left
-  unit_right := C.counit_right
-  mul_comm := C.comul_comm
-
-end CommComonInPROP
-
 namespace FinSetPROP
 
 /-- The canonical binary merge `Fin 2 → Fin 1` in `FinSetPROP`. -/
@@ -378,26 +253,6 @@ private theorem elimMap_cast (P : PROP.{u}) {a b : ℕ} (h : a = b) :
 private theorem equiv_cast_fin_apply {a b : ℕ} (h : a = b) (x : Fin a) :
     Equiv.cast (congrArg Fin h) x = Fin.cast h x := by
   subst h; rfl
-
-/-- Iterated `k`-ary merge `k ⟶ 1` built from a commutative monoid `M` in `P`. -/
-def mergeN {P : PROP.{u}} (M : CommMonInPROP P) : (k : ℕ) → P.Hom k 1
-  | 0 => M.η
-  | k + 1 => P.comp (P.tensor (mergeN M k) (P.id 1)) M.μ
-
-@[simp]
-theorem mergeN_zero {P : PROP.{u}} (M : CommMonInPROP P) :
-    mergeN M 0 = M.η := rfl
-
-@[simp]
-theorem mergeN_one {P : PROP.{u}} (M : CommMonInPROP P) :
-    mergeN M 1 = P.id 1 :=
-  M.unit_left
-
-@[simp]
-theorem mergeN_two {P : PROP.{u}} (M : CommMonInPROP P) :
-    mergeN M 2 = M.μ := by
-  change P.comp (P.tensor (mergeN M 1) (P.id 1)) M.μ = M.μ
-  rw [mergeN_one, P.tensor_id, P.id_comp]
 
 private theorem homCast_mergeN {P : PROP.{u}} (M : CommMonInPROP P) {a b : ℕ} (h : a = b) :
     homCast h rfl (mergeN M a) = mergeN M b := by
