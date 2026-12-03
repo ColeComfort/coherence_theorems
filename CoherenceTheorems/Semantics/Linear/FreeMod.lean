@@ -5,6 +5,7 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
+public import Mathlib.Algebra.Category.FGModuleCat.Basic
 public import Mathlib.Algebra.Category.ModuleCat.Basic
 public import Mathlib.CategoryTheory.Limits.Shapes.Pullback.IsPullback.Basic
 public import Mathlib.CategoryTheory.Monoidal.Braided.Basic
@@ -130,6 +131,32 @@ theorem hom_ext {X Y : FGFreeMod.{u} R} {f g : X ⟶ Y} (h : f.hom = g.hom) : f 
 theorem hom_ext_apply {X Y : FGFreeMod.{u} R} {f g : X ⟶ Y} (h : ∀ x, f.hom x = g.hom x) :
     f = g :=
   hom_ext (LinearMap.ext h)
+
+/-- Canonical fully faithful embedding `FGFreeMod.{u} R ⥤ ModuleCat.{u} R`. -/
+def toModuleCat (R : Type u) [CommRing R] : FGFreeMod.{u} R ⥤ ModuleCat.{u} R where
+  obj M := M.carrier
+  map f := f
+  map_id _ := rfl
+  map_comp _ _ := rfl
+
+instance (R : Type u) [CommRing R] : (toModuleCat.{u} R).Full where
+  map_surjective f := ⟨f, rfl⟩
+
+instance (R : Type u) [CommRing R] : (toModuleCat.{u} R).Faithful where
+  map_injective h := h
+
+/-- Canonical fully faithful embedding `FGFreeMod.{u} R ⥤ FGModuleCat.{u} R`. -/
+def toFGModuleCat (R : Type u) [CommRing R] : FGFreeMod.{u} R ⥤ FGModuleCat.{u} R where
+  obj M := ⟨M.carrier, M.finite⟩
+  map f := InducedCategory.homMk f
+  map_id _ := rfl
+  map_comp _ _ := rfl
+
+instance (R : Type u) [CommRing R] : (toFGModuleCat.{u} R).Full where
+  map_surjective f := ⟨f.hom, rfl⟩
+
+instance (R : Type u) [CommRing R] : (toFGModuleCat.{u} R).Faithful where
+  map_injective h := congrArg InducedCategory.Hom.hom h
 
 /-- Convert an isomorphism in `FGFreeMod.{u} R` to a `LinearEquiv`. -/
 def isoToLinearEquiv {X Y : FGFreeMod.{u} R} (e : X ≅ Y) : X ≃ₗ[R] Y where

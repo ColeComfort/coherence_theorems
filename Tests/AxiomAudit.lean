@@ -167,3 +167,9 @@ private def checkNoForbiddenAxioms (declName : Name) : CommandElabM Unit := do
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Syntax.IH.toLinRelFrac_isComplete
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Syntax.IH.daggerEquivLinRelFGFreeFrac
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Syntax.IH.equivLinRel_of_field
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.CommMonInPROP.toCommMon
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.CommComonInPROP.toCommComon
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.CommBialgInPROP.toBimon
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.HopfAlgInPROP.toHopf
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.FinSetPROP.equivFintypeCat
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.FGFreeMod.toFGModuleCat

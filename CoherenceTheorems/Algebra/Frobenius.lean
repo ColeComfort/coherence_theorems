@@ -6,6 +6,9 @@ Authors: CoherenceTheorems contributors
 module
 
 public import Mathlib.Algebra.Group.PUnit
+public import Mathlib.CategoryTheory.Monoidal.Bimon_
+public import Mathlib.CategoryTheory.Monoidal.CommComon_
+public import Mathlib.CategoryTheory.Monoidal.CommMon_
 public import CoherenceTheorems.CategoryTheory.PROP.Basic
 public import CoherenceTheorems.CategoryTheory.PROP.Perm
 public import CoherenceTheorems.CategoryTheory.PROP.SelfDual
@@ -630,5 +633,168 @@ def SpecialCommFrobInPROP.toPhaseFrobUnit {P : PROP.{u}} (F : SpecialCommFrobInP
   phase_zero := rfl
   phase_add _ _ := P.id_comp (P.id 1)
   phase_mul _ := by rw [P.tensor_id, P.id_comp, P.comp_id]
+
+/-! ### Compatibility with Mathlib's `MonObj`, `ComonObj`, and `BimonObj`
+
+These conversions are intentionally `def`s rather than global `instance`s, because PROPs in
+graphical calculi routinely carry multiple distinct monoids, comonoids, or Frobenius algebras on
+the same generating object `⟨1⟩ : P.Obj` (e.g. black/white or Z/X spiders). -/
+
+section MathlibInterop
+
+open CategoryTheory MonoidalCategory BraidedCategory
+
+/-- View a `CommMonInPROP P` as a Mathlib `MonObj` on `⟨1⟩ : P.Obj`. -/
+@[instance_reducible]
+def CommMonInPROP.toMonObj {P : PROP.{u}} (M : CommMonInPROP P) : MonObj (⟨1⟩ : P.Obj) where
+  one := M.η
+  mul := M.μ
+  one_mul := M.unit_left
+  mul_one := M.unit_right
+  mul_assoc := by
+    change P.comp (P.tensor M.μ (P.id 1)) M.μ =
+      P.comp (P.id 3) (P.comp (P.tensor (P.id 1) M.μ) M.μ)
+    rw [P.id_comp]
+    exact M.mul_assoc
+
+/-- View a `CommMonInPROP P` as a Mathlib `IsCommMonObj` on `⟨1⟩ : P.Obj`. -/
+theorem CommMonInPROP.toIsCommMonObj {P : PROP.{u}} (M : CommMonInPROP P) :
+    @IsCommMonObj P.Obj _ _ _ (⟨1⟩ : P.Obj) M.toMonObj :=
+  @IsCommMonObj.mk P.Obj _ _ _ (⟨1⟩ : P.Obj) M.toMonObj M.mul_comm
+
+/-- Package a `CommMonInPROP P` as an object of Mathlib's `CommMon P.Obj`. -/
+def CommMonInPROP.toCommMon {P : PROP.{u}} (M : CommMonInPROP P) : CommMon P.Obj :=
+  @CommMon.mk P.Obj _ _ _ (⟨1⟩ : P.Obj) M.toMonObj M.toIsCommMonObj
+
+/-- Recover a `CommMonInPROP P` from a Mathlib commutative monoid object on `⟨1⟩ : P.Obj`. -/
+def CommMonInPROP.ofMonObj {P : PROP.{u}} [MonObj (⟨1⟩ : P.Obj)]
+    [IsCommMonObj (⟨1⟩ : P.Obj)] : CommMonInPROP P where
+  μ := MonObj.mul (X := (⟨1⟩ : P.Obj))
+  η := MonObj.one (X := (⟨1⟩ : P.Obj))
+  mul_assoc := by
+    let m : P.Hom 2 1 := MonObj.mul (X := (⟨1⟩ : P.Obj))
+    have h : P.comp (P.tensor m (P.id 1)) m =
+        P.comp (P.id 3) (P.comp (P.tensor (P.id 1) m) m) :=
+      MonObj.mul_assoc (X := (⟨1⟩ : P.Obj))
+    rwa [P.id_comp] at h
+  mul_comm := IsCommMonObj.mul_comm (X := (⟨1⟩ : P.Obj))
+  unit_left := MonObj.one_mul (X := (⟨1⟩ : P.Obj))
+  unit_right := MonObj.mul_one (X := (⟨1⟩ : P.Obj))
+
+/-- View a `CommComonInPROP P` as a Mathlib `ComonObj` on `⟨1⟩ : P.Obj`. -/
+@[instance_reducible]
+def CommComonInPROP.toComonObj {P : PROP.{u}} (C : CommComonInPROP P) :
+    ComonObj (⟨1⟩ : P.Obj) where
+  counit := C.ε
+  comul := C.δ
+  counit_comul := C.counit_left
+  comul_counit := C.counit_right
+  comul_assoc := by
+    change P.comp C.δ (P.tensor (P.id 1) C.δ) =
+      P.comp C.δ (P.comp (P.tensor C.δ (P.id 1)) (P.id 3))
+    rw [P.comp_id]
+    exact C.comul_assoc.symm
+
+/-- View a `CommComonInPROP P` as a Mathlib `IsCommComonObj` on `⟨1⟩ : P.Obj`. -/
+theorem CommComonInPROP.toIsCommComonObj {P : PROP.{u}} (C : CommComonInPROP P) :
+    @IsCommComonObj P.Obj _ _ _ (⟨1⟩ : P.Obj) C.toComonObj :=
+  @IsCommComonObj.mk P.Obj _ _ _ (⟨1⟩ : P.Obj) C.toComonObj C.comul_comm
+
+/-- Package a `CommComonInPROP P` as an object of Mathlib's `CommComon P.Obj`. -/
+def CommComonInPROP.toCommComon {P : PROP.{u}} (C : CommComonInPROP P) : CommComon P.Obj :=
+  @CommComon.mk P.Obj _ _ _ (⟨1⟩ : P.Obj) C.toComonObj C.toIsCommComonObj
+
+/-- Recover a `CommComonInPROP P` from a Mathlib commutative comonoid object on `⟨1⟩ : P.Obj`. -/
+def CommComonInPROP.ofComonObj {P : PROP.{u}} [ComonObj (⟨1⟩ : P.Obj)]
+    [IsCommComonObj (⟨1⟩ : P.Obj)] : CommComonInPROP P where
+  δ := ComonObj.comul (X := (⟨1⟩ : P.Obj))
+  ε := ComonObj.counit (X := (⟨1⟩ : P.Obj))
+  comul_assoc := by
+    let d : P.Hom 1 2 := ComonObj.comul (X := (⟨1⟩ : P.Obj))
+    have h : P.comp d (P.tensor (P.id 1) d) =
+        P.comp d (P.comp (P.tensor d (P.id 1)) (P.id 3)) :=
+      ComonObj.comul_assoc (X := (⟨1⟩ : P.Obj))
+    rw [P.comp_id] at h
+    exact h.symm
+  comul_comm := IsCommComonObj.comul_comm (X := (⟨1⟩ : P.Obj))
+  counit_left := ComonObj.counit_comul (X := (⟨1⟩ : P.Obj))
+  counit_right := ComonObj.comul_counit (X := (⟨1⟩ : P.Obj))
+
+private theorem tensorμ_one_eq_midSwap {P : PROP.{u}} :
+    (tensorμ (⟨1⟩ : P.Obj) ⟨1⟩ ⟨1⟩ ⟨1⟩ : P.Hom 4 4) =
+      P.tensor (P.id 1) (P.tensor (P.braid 1 1) (P.id 1)) := by
+  dsimp only [tensorμ, MonoidalCategory.whiskerLeft, MonoidalCategory.whiskerRight,
+    MonoidalCategory.associator, MonoidalCategory.tensorObj, BraidedCategory.braiding,
+    PROP.braidIso]
+  simp only [eqToIso.hom, eqToIso.inv, eqToHom_refl]
+  change P.comp (P.id 4)
+      (P.comp (P.tensor (P.id 1) (P.id 3))
+        (P.comp (P.tensor (P.id 1) (P.tensor (P.braid 1 1) (P.id 1)))
+          (P.comp (P.tensor (P.id 1) (P.id 3)) (P.id 4)))) =
+    P.tensor (P.id 1) (P.tensor (P.braid 1 1) (P.id 1))
+  rw [P.tensor_id, P.id_comp, P.id_comp, P.comp_id, P.comp_id]
+
+/-- View a `CommBialgInPROP P` as a Mathlib `BimonObj` on `⟨1⟩ : P.Obj`. -/
+@[instance_reducible]
+def CommBialgInPROP.toBimonObj {P : PROP.{u}} (B : CommBialgInPROP P) :
+    BimonObj (⟨1⟩ : P.Obj) where
+  toMonObj := B.toCommMonInPROP.toMonObj
+  toComonObj := B.toCommComonInPROP.toComonObj
+  mul_comul := by
+    let _ : MonObj (⟨1⟩ : P.Obj) := B.toCommMonInPROP.toMonObj
+    let _ : ComonObj (⟨1⟩ : P.Obj) := B.toCommComonInPROP.toComonObj
+    change P.comp B.μ B.δ =
+      P.comp (P.tensor B.δ B.δ) (P.comp (tensorμ (⟨1⟩ : P.Obj) ⟨1⟩ ⟨1⟩ ⟨1⟩) (P.tensor B.μ B.μ))
+    rw [tensorμ_one_eq_midSwap]
+    exact B.bialg
+  one_comul := by
+    let _ : MonObj (⟨1⟩ : P.Obj) := B.toCommMonInPROP.toMonObj
+    let _ : ComonObj (⟨1⟩ : P.Obj) := B.toCommComonInPROP.toComonObj
+    change P.comp B.η B.δ = P.comp (P.id 0) (P.tensor B.η B.η)
+    rw [P.id_comp]
+    exact B.unit_comul
+  mul_counit := by
+    let _ : MonObj (⟨1⟩ : P.Obj) := B.toCommMonInPROP.toMonObj
+    let _ : ComonObj (⟨1⟩ : P.Obj) := B.toCommComonInPROP.toComonObj
+    change P.comp B.μ B.ε = P.comp (P.tensor B.ε B.ε) (P.id 0)
+    rw [P.comp_id]
+    exact B.mul_counit
+  one_counit := B.unit_counit
+
+/-- Package a `CommBialgInPROP P` as an object of Mathlib's `Bimon P.Obj`. -/
+def CommBialgInPROP.toBimon {P : PROP.{u}} (B : CommBialgInPROP P) : Bimon P.Obj :=
+  letI : BimonObj (⟨1⟩ : P.Obj) := B.toBimonObj
+  .mk' (⟨1⟩ : P.Obj)
+
+/-- Recover a `CommBialgInPROP P` from a commutative/cocommutative Mathlib `BimonObj` on `⟨1⟩`. -/
+def CommBialgInPROP.ofBimonObj {P : PROP.{u}} [BimonObj (⟨1⟩ : P.Obj)]
+    [IsCommMonObj (⟨1⟩ : P.Obj)] [IsCommComonObj (⟨1⟩ : P.Obj)] : CommBialgInPROP P where
+  toCommMonInPROP := CommMonInPROP.ofMonObj
+  toCommComonInPROP := CommComonInPROP.ofComonObj
+  bialg := by
+    let m : P.Hom 2 1 := MonObj.mul (X := (⟨1⟩ : P.Obj))
+    let d : P.Hom 1 2 := ComonObj.comul (X := (⟨1⟩ : P.Obj))
+    have h : P.comp m d =
+        P.comp (P.tensor d d) (P.comp (tensorμ (⟨1⟩ : P.Obj) ⟨1⟩ ⟨1⟩ ⟨1⟩) (P.tensor m m)) :=
+      BimonObj.mul_comul (M := (⟨1⟩ : P.Obj))
+    rw [tensorμ_one_eq_midSwap] at h
+    exact h
+  unit_comul := by
+    let u : P.Hom 0 1 := MonObj.one (X := (⟨1⟩ : P.Obj))
+    let d : P.Hom 1 2 := ComonObj.comul (X := (⟨1⟩ : P.Obj))
+    have h : P.comp u d = P.comp (P.id 0) (P.tensor u u) :=
+      BimonObj.one_comul (M := (⟨1⟩ : P.Obj))
+    rw [P.id_comp] at h
+    exact h
+  mul_counit := by
+    let m : P.Hom 2 1 := MonObj.mul (X := (⟨1⟩ : P.Obj))
+    let e : P.Hom 1 0 := ComonObj.counit (X := (⟨1⟩ : P.Obj))
+    have h : P.comp m e = P.comp (P.tensor e e) (P.id 0) :=
+      BimonObj.mul_counit (M := (⟨1⟩ : P.Obj))
+    rw [P.comp_id] at h
+    exact h
+  unit_counit := BimonObj.one_counit (M := (⟨1⟩ : P.Obj))
+
+end MathlibInterop
 
 end CoherenceTheorems

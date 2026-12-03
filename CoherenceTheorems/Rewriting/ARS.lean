@@ -46,9 +46,10 @@ section Core
 
 variable {α : Type u}
 
-/-- Two elements `a` and `b` are joinable under `r` if they admit a common `r*`-reduct. -/
-def Joinable (r : α → α → Prop) (a b : α) : Prop :=
-  ∃ c, Relation.ReflTransGen r a c ∧ Relation.ReflTransGen r b c
+/-- Two elements `a` and `b` are joinable under `r` if they admit a common `r*`-reduct,
+matching Mathlib's `Relation.Join (Relation.ReflTransGen r)`. -/
+abbrev Joinable (r : α → α → Prop) : α → α → Prop :=
+  Relation.Join (Relation.ReflTransGen r)
 
 /-- A relation `r` has the diamond property if every single-step divergence closes in one step. -/
 def Diamond (r : α → α → Prop) : Prop :=

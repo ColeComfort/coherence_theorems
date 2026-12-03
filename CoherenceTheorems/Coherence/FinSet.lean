@@ -5,6 +5,7 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
+public import Mathlib.CategoryTheory.FintypeCat
 public import CoherenceTheorems.CategoryTheory.PROP.Basic
 public import CoherenceTheorems.CategoryTheory.PROP.Perm
 public import CoherenceTheorems.Algebra.Frobenius
@@ -1412,5 +1413,36 @@ theorem elim_unique {P : PROP.{u}} (C : CommComonInPROP P)
   exact congrArg (fun G : PROPFunctor FinSetPROP P.op => G.map f) hop
 
 end FinSetOpPROP
+
+/-! ### Compatibility with Mathlib's `FintypeCat` and `FintypeCat.Skeleton` -/
+
+namespace FinSetPROP
+
+/-- Canonical functor from `FinSetPROP.Obj` to Mathlib's `FintypeCat.Skeleton.{u}`. -/
+def toFintypeCatSkeleton : FinSetPROP.Obj ⥤ FintypeCat.Skeleton.{u} where
+  obj n := FintypeCat.Skeleton.mk n.val
+  map f x := ULift.up (f x.down)
+  map_id _ := rfl
+  map_comp _ _ := rfl
+
+/-- Inverse functor from Mathlib's `FintypeCat.Skeleton.{u}` to `FinSetPROP.Obj`. -/
+def ofFintypeCatSkeleton : FintypeCat.Skeleton.{u} ⥤ FinSetPROP.Obj where
+  obj n := ⟨n.len⟩
+  map f x := (f (ULift.up x)).down
+  map_id _ := rfl
+  map_comp _ _ := rfl
+
+/-- Categorical equivalence `FinSetPROP.Obj ≌ FintypeCat.Skeleton.{u}`. -/
+def equivFintypeCatSkeleton : FinSetPROP.Obj ≌ FintypeCat.Skeleton.{u} where
+  functor := toFintypeCatSkeleton
+  inverse := ofFintypeCatSkeleton
+  unitIso := Iso.refl _
+  counitIso := Iso.refl _
+
+/-- Categorical equivalence `FinSetPROP.Obj ≌ FintypeCat.{u}` via `FintypeCat.Skeleton`. -/
+noncomputable def equivFintypeCat : FinSetPROP.Obj ≌ FintypeCat.{u} :=
+  equivFintypeCatSkeleton.trans FintypeCat.Skeleton.equivalence
+
+end FinSetPROP
 
 end CoherenceTheorems

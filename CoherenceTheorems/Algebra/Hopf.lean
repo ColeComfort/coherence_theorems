@@ -5,6 +5,7 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
+public import Mathlib.CategoryTheory.Monoidal.Hopf_
 public import Mathlib.Data.ZMod.Basic
 public import CoherenceTheorems.Algebra.Frobenius
 
@@ -1073,5 +1074,32 @@ def RingBialgInPROP.toHopfAlg {R : Type w} [CommRing R] {P : PROP.{u}}
   antipode := B.scale (-1)
   hopf_left := by
     rw [← B.scale_one, ← B.scale_add (-1) 1, neg_add_cancel, B.scale_zero]
+
+/-! ### Compatibility with Mathlib's `HopfObj` and `Hopf` -/
+
+section MathlibInterop
+
+open CategoryTheory
+
+/-- View a `HopfAlgInPROP P` as a Mathlib `HopfObj` on `⟨1⟩ : P.Obj`. -/
+@[instance_reducible]
+def HopfAlgInPROP.toHopfObj {P : PROP.{u}} (H : HopfAlgInPROP P) : HopfObj (⟨1⟩ : P.Obj) where
+  toBimonObj := H.toCommBialgInPROP.toBimonObj
+  antipode := H.antipode
+  antipode_left := H.hopf_left
+  antipode_right := H.hopf_right
+
+/-- Package a `HopfAlgInPROP P` as an object of Mathlib's `Hopf P.Obj`. -/
+def HopfAlgInPROP.toHopf {P : PROP.{u}} (H : HopfAlgInPROP P) : Hopf P.Obj :=
+  @Hopf.mk P.Obj _ _ _ (⟨1⟩ : P.Obj) H.toHopfObj
+
+/-- Recover a `HopfAlgInPROP P` from a commutative/cocommutative Mathlib `HopfObj` on `⟨1⟩`. -/
+def HopfAlgInPROP.ofHopfObj {P : PROP.{u}} [HopfObj (⟨1⟩ : P.Obj)]
+    [IsCommMonObj (⟨1⟩ : P.Obj)] [IsCommComonObj (⟨1⟩ : P.Obj)] : HopfAlgInPROP P where
+  toCommBialgInPROP := CommBialgInPROP.ofBimonObj
+  antipode := HopfObj.antipode (X := (⟨1⟩ : P.Obj))
+  hopf_left := HopfObj.antipode_left (X := (⟨1⟩ : P.Obj))
+
+end MathlibInterop
 
 end CoherenceTheorems
