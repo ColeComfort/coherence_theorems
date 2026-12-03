@@ -5,7 +5,7 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
-public import CoherenceTheorems.Algebra.SelfDualPROP
+public import CoherenceTheorems.CategoryTheory.PROP.SelfDual
 public import CoherenceTheorems.Coherence.Brauer.Diagram
 public import CoherenceTheorems.Coherence.Brauer.Coherence
 
@@ -14,7 +14,7 @@ public import CoherenceTheorems.Coherence.Brauer.Coherence
 
 Backward-compatible barrel re-exporting the split Brauer modules:
 
-* `CoherenceTheorems.Algebra.SelfDualPROP` — `SelfDualPROP`, `SelfDualDaggerPROP`, parallel
+* `CoherenceTheorems.CategoryTheory.PROP.SelfDual` — `SelfDualPROP`, `SelfDualDaggerPROP`, parallel
   cups/caps, scalar loop powers, and bridges to `SelfDualCompactCategory` /
   `SelfDualDaggerCompactCategory`.
 * `CoherenceTheorems.Coherence.Brauer.Diagram` — `BrauerDiagram`, constructive composition via

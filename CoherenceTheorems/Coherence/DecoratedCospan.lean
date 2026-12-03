@@ -5,8 +5,8 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
-public import CoherenceTheorems.Coherence.FinSetPROP
-public import CoherenceTheorems.Coherence.ComposingPROPs
+public import CoherenceTheorems.Coherence.FinSet
+public import CoherenceTheorems.CategoryTheory.PROP.Composing
 public import CoherenceTheorems.Coherence.CospanFinSet
 public import Mathlib.Algebra.Group.PUnit
 
@@ -1211,11 +1211,11 @@ theorem elim_map_spiderCospan {G : Type} [AddCommMonoid G] {P : PROP.{u}}
   change P.comp (P.comp ((FinSetPROP.elim F.toCommMonInPROP).map (fun _ : Fin m => (0 : Fin 1)))
         (tensorPhase F 1 (fun _ => g)))
       ((FinSetOpPROP.elim F.toCommComonInPROP).map (fun _ : Fin n => (0 : Fin 1))) =
-    P.comp (FinSetPROP.mergeN F.toCommMonInPROP m)
+    P.comp (CommMonInPROP.mergeN F.toCommMonInPROP m)
       (P.comp (F.phase g) (SpecialCommFrobInPROP.splitN F.toCommComonInPROP n))
   let z : ∀ k : ℕ, FinSetPROP.Hom k 1 := fun _ _ => 0
   have hmerge : ∀ {R : PROP.{u}} (M : CommMonInPROP R) (k : ℕ),
-      (FinSetPROP.elim M).map (z k) = FinSetPROP.mergeN M k := by
+      (FinSetPROP.elim M).map (z k) = CommMonInPROP.mergeN M k := by
     intro R M k
     induction k with
     | zero =>

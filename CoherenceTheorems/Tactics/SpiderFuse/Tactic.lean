@@ -396,7 +396,7 @@ partial def reifySpider (ctx : FrobCtx) (e : Expr) (depth : Nat := 128) : MetaM 
     let pf ← mkAppOptM ``SpiderExpr.unphased_bone_eq_denote
       #[some ctx.G, some ctx.instAdd, some ctx.P, some ctx.F]
     return { m := z, n := z, ast, pf }
-  | (``FinSetPROP.mergeN, #[_, _, m]) =>
+  | (``CommMonInPROP.mergeN, #[_, _, m]) =>
     let zeroG ← mkAppOptM ``OfNat.ofNat #[some ctx.G, some (mkNatLit 0), none]
     let ast := mkApp4 (mkConst ``SpiderExpr.spider) ctx.G zeroG m (mkNatLit 1)
     let pf ← mkAppOptM ``SpiderExpr.mergeN_eq_denote

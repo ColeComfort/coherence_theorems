@@ -13,7 +13,7 @@ public import Mathlib.LinearAlgebra.FreeModule.PID
 public import Mathlib.LinearAlgebra.Matrix.ToLin
 public import Mathlib.LinearAlgebra.Prod
 public import Mathlib.RingTheory.Finiteness.Prod
-public import CoherenceTheorems.Semantics.MatPROP
+public import CoherenceTheorems.Semantics.Matrix.MatAdd
 
 /-!
 # Finite-Rank Free Modules (`FGFreeMod R`) and PID Matrix Splitting / Pullbacks

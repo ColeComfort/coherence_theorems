@@ -8,8 +8,8 @@ module
 public import Mathlib.Data.Fintype.Card
 public import Mathlib.Data.Fintype.Quotient
 public import Mathlib.Data.Multiset.Basic
-public import CoherenceTheorems.Coherence.PermPROP
-public import CoherenceTheorems.Coherence.TracedSMC
+public import CoherenceTheorems.CategoryTheory.PROP.Perm
+public import CoherenceTheorems.CategoryTheory.PROP.Traced
 
 /-!
 # The Free Traced Symmetric Monoidal PROP (`FreeTracedBijPROP`)

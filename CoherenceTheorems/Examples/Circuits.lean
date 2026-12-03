@@ -6,7 +6,7 @@ Authors: CoherenceTheorems contributors
 module
 
 public import CoherenceTheorems.Tactics.SmcWire
-public import CoherenceTheorems.Tactics.ApplyLocal
+public import CoherenceTheorems.Tactics.RewriteLocal
 
 /-!
 # Quantum Circuit Examples Using `smc_wire` and `onWires`

@@ -6,7 +6,7 @@ Authors: CoherenceTheorems contributors
 module
 
 public meta import Lean
-public import CoherenceTheorems.Coherence.PermPROP
+public import CoherenceTheorems.CategoryTheory.PROP.Perm
 
 /-!
 # Reflective `smc_wire` Tactic for Symmetric Monoidal PROPs

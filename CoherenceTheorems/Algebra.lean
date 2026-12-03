@@ -5,6 +5,6 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
-public import CoherenceTheorems.Algebra.SelfDualPROP
 public import CoherenceTheorems.Algebra.Frobenius
 public import CoherenceTheorems.Algebra.Hopf
+public import CoherenceTheorems.Algebra.Scalable

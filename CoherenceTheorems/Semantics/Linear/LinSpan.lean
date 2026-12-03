@@ -5,9 +5,9 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
-public import CoherenceTheorems.Algebra.SelfDualPROP
-public import CoherenceTheorems.Basic.Dagger
-public import CoherenceTheorems.Basic.SelfDual
+public import CoherenceTheorems.CategoryTheory.Dagger
+public import CoherenceTheorems.CategoryTheory.SelfDual
+public import CoherenceTheorems.CategoryTheory.PROP.SelfDual
 public import CoherenceTheorems.Semantics.Linear.FreeMod
 
 /-!

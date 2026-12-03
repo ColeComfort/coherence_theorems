@@ -7,8 +7,6 @@ module
 
 public import Mathlib.Data.ZMod.Basic
 public import CoherenceTheorems.Algebra.Frobenius
-public import CoherenceTheorems.Coherence.FinSetPROP
-public import CoherenceTheorems.Semantics.MatPROP
 
 /-!
 # Ring Bialgebras and Hopf Algebras in PROPs
@@ -25,8 +23,7 @@ This file defines:
   * `CommBialgInPROP.toRingBialgNat : RingBialgInPROP ℕ P`
   * `HopfAlgInPROP.ofChar2` and `CommBialgInPROP.toRingBialgZMod2 : RingBialgInPROP (ZMod 2) P`
   * `HopfAlgInPROP.toRingBialgInt : RingBialgInPROP ℤ P`
-  * `RingBialgInPROP.toHopfAlg` (for any `CommRing R`)
-  * `MatAddPROP.ringBialg R` and `MatAddPROP.hopfAlg R`.
+  * `RingBialgInPROP.toHopfAlg` (for any `CommRing R`).
 -/
 
 @[expose] public section
@@ -156,20 +153,45 @@ private theorem midSwap4_natural {P : PROP.{u}} (a b c d : P.Hom 1 1) :
 private theorem midSwap4_comp_mul4 {P : PROP.{u}} (B : CommBialgInPROP P) :
     P.comp (midSwap4 P) (P.comp (P.tensor B.μ B.μ : P.Hom 4 2) B.μ) =
       P.comp (P.tensor B.μ B.μ : P.Hom 4 2) B.μ := by
-  let FM := FinSetPROP.elim B.toCommMonInPROP
-  have h1 : (FinSetPROP.comp
-      (FinSetPROP.tensor (FinSetPROP.id 1)
-        (FinSetPROP.tensor (FinSetPROP.braid 1 1) (FinSetPROP.id 1) : FinSetPROP.Hom 3 3) :
-          FinSetPROP.Hom 4 4)
-      (FinSetPROP.comp (FinSetPROP.tensor FinSetPROP.merge2 FinSetPROP.merge2 : FinSetPROP.Hom 4 2)
-        FinSetPROP.merge2)) =
-      FinSetPROP.comp (FinSetPROP.tensor FinSetPROP.merge2 FinSetPROP.merge2 : FinSetPROP.Hom 4 2)
-        FinSetPROP.merge2 := by
-    funext x
-    exact (Fin.eq_zero _).trans (Fin.eq_zero _).symm
-  have h := congrArg FM.map h1
-  simpa only [FM, midSwap4, PROPFunctor.map_comp, PROPFunctor.map_tensor, PROPFunctor.map_id,
-    PROPFunctor.map_braid, FinSetPROP.elim_map_merge2] using h
+  have hreassoc : P.comp (P.tensor B.μ B.μ : P.Hom 4 2) B.μ =
+      P.comp (P.tensor (P.id 1) (P.tensor B.μ (P.id 1) : P.Hom 3 2) : P.Hom 4 3)
+        (P.comp (P.tensor B.μ (P.id 1) : P.Hom 3 2) B.μ) := by
+    have hsplit : (P.tensor B.μ B.μ : P.Hom 4 2) =
+        P.comp (P.tensor B.μ (P.id 2) : P.Hom 4 3) (P.tensor (P.id 1) B.μ : P.Hom 3 2) := by
+      rw [P.tensor_comp, P.comp_id, P.id_comp]
+    have ha1 : (P.tensor (P.tensor B.μ (P.id 1) : P.Hom 3 2) (P.id 1) : P.Hom 4 3) =
+        P.tensor B.μ (P.id 2) := by
+      have h := P.tensor_assoc B.μ (P.id 1) (P.id 1)
+      rw [P.tensor_id] at h
+      simpa only [homCast_rfl] using h
+    have ha2 : (P.tensor (P.tensor (P.id 1) B.μ : P.Hom 3 2) (P.id 1) : P.Hom 4 3) =
+        P.tensor (P.id 1) (P.tensor B.μ (P.id 1) : P.Hom 3 2) := by
+      simpa only [homCast_rfl] using P.tensor_assoc (P.id 1) B.μ (P.id 1)
+    calc
+      P.comp (P.tensor B.μ B.μ : P.Hom 4 2) B.μ
+        = P.comp (P.tensor B.μ (P.id 2) : P.Hom 4 3)
+            (P.comp (P.tensor (P.id 1) B.μ : P.Hom 3 2) B.μ) := by
+          rw [hsplit, P.assoc]
+      _ = P.comp (P.tensor B.μ (P.id 2) : P.Hom 4 3)
+            (P.comp (P.tensor B.μ (P.id 1) : P.Hom 3 2) B.μ) := by
+          rw [← B.mul_assoc]
+      _ = P.comp (P.comp (P.tensor (P.tensor B.μ (P.id 1) : P.Hom 3 2) (P.id 1) : P.Hom 4 3)
+            (P.tensor B.μ (P.id 1) : P.Hom 3 2)) B.μ := by
+          rw [← P.assoc, ha1]
+      _ = P.comp (P.tensor (P.comp (P.tensor B.μ (P.id 1) : P.Hom 3 2) B.μ) (P.id 1)) B.μ := by
+          rw [P.tensor_comp, P.id_comp]
+      _ = P.comp (P.tensor (P.comp (P.tensor (P.id 1) B.μ : P.Hom 3 2) B.μ) (P.id 1)) B.μ := by
+          rw [B.mul_assoc]
+      _ = P.comp (P.comp (P.tensor (P.tensor (P.id 1) B.μ : P.Hom 3 2) (P.id 1) : P.Hom 4 3)
+            (P.tensor B.μ (P.id 1) : P.Hom 3 2)) B.μ := by
+          rw [P.tensor_comp, P.id_comp]
+      _ = P.comp (P.tensor (P.id 1) (P.tensor B.μ (P.id 1) : P.Hom 3 2) : P.Hom 4 3)
+            (P.comp (P.tensor B.μ (P.id 1) : P.Hom 3 2) B.μ) := by
+          rw [ha2, P.assoc]
+  rw [hreassoc, ← P.assoc]
+  congr 1
+  unfold midSwap4
+  rw [P.tensor_comp, P.id_comp, P.tensor_comp, B.mul_comm, P.id_comp]
 
 /-- Helper: `(η ⊗ η) ≫ μ = η`. -/
 private theorem unit_tensor_unit_mul {P : PROP.{u}} (B : CommBialgInPROP P) :
@@ -471,68 +493,125 @@ theorem antipode_ε {P : PROP.{u}} (H : HopfAlgInPROP P) :
 private def comul2 {P : PROP.{u}} (B : CommBialgInPROP P) : P.Hom 2 4 :=
   P.comp (P.tensor B.δ B.δ : P.Hom 2 4) (CommBialgInPROP.midSwap4 P)
 
-private theorem comul2_eq_elim {P : PROP.{u}} (B : CommBialgInPROP P) :
-    comul2 B = (FinSetOpPROP.elim B.toCommComonInPROP).map
-      (Fin.addCases id id : Fin (2 + 2) → Fin 2) := by
-  let FC := FinSetOpPROP.elim B.toCommComonInPROP
-  have hfn : FinSetOpPROP.comp (FinSetOpPROP.tensor FinSetOpPROP.split2 FinSetOpPROP.split2 :
-        FinSetOpPROP.Hom 2 4)
-      (FinSetOpPROP.tensor (FinSetOpPROP.id 1)
-        (FinSetOpPROP.tensor (FinSetOpPROP.braid 1 1) (FinSetOpPROP.id 1) :
-          FinSetOpPROP.Hom 3 3) : FinSetOpPROP.Hom 4 4) =
-      (Fin.addCases id id : Fin (2 + 2) → Fin 2) := by
-    funext x
-    fin_cases x <;> decide
-  have h := congrArg FC.map hfn
-  simpa only [FC, comul2, CommBialgInPROP.midSwap4, PROPFunctor.map_comp, PROPFunctor.map_tensor,
-    PROPFunctor.map_id, PROPFunctor.map_braid, FinSetOpPROP.elim_map_split2] using h
-
 private theorem comul2_coassoc {P : PROP.{u}} (B : CommBialgInPROP P) :
     P.comp (comul2 B) (P.tensor (comul2 B) (P.id 2) : P.Hom 4 6) =
       P.comp (comul2 B) (P.tensor (P.id 2) (comul2 B) : P.Hom 4 6) := by
-  let FC := FinSetOpPROP.elim B.toCommComonInPROP
-  let dup2 : FinSetOpPROP.Hom 2 4 := (Fin.addCases id id : Fin (2 + 2) → Fin 2)
-  have hfn : FinSetOpPROP.comp dup2 (FinSetOpPROP.tensor dup2 (FinSetOpPROP.id 2) :
-        FinSetOpPROP.Hom 4 6) =
-      FinSetOpPROP.comp dup2 (FinSetOpPROP.tensor (FinSetOpPROP.id 2) dup2 :
-        FinSetOpPROP.Hom 4 6) := by
-    funext x
-    fin_cases x <;> decide
-  have h := congrArg FC.map hfn
-  rw [FC.map_comp, FC.map_comp, FC.map_tensor, FC.map_tensor, FC.map_id] at h
-  rw [comul2_eq_elim B]
-  exact h
+  have hmid : CommBialgInPROP.midSwap4 P = midSwap P 1 1 1 1 := rfl
+  have hnatL : P.comp (midSwap P 1 1 1 1)
+      (P.tensor (P.tensor B.δ B.δ : P.Hom 2 4) (P.id 2) : P.Hom 4 6) =
+      P.comp (P.tensor (P.tensor B.δ (P.id 1) : P.Hom 2 3)
+        (P.tensor B.δ (P.id 1) : P.Hom 2 3) : P.Hom 4 6) (midSwap P 2 1 2 1) := by
+    have h := (midSwap_natural P B.δ (P.id 1) B.δ (P.id 1)).symm
+    simpa only [P.tensor_id] using h
+  have hnatR : P.comp (midSwap P 1 1 1 1)
+      (P.tensor (P.id 2) (P.tensor B.δ B.δ : P.Hom 2 4) : P.Hom 4 6) =
+      P.comp (P.tensor (P.tensor (P.id 1) B.δ : P.Hom 2 3)
+        (P.tensor (P.id 1) B.δ : P.Hom 2 3) : P.Hom 4 6) (midSwap P 1 2 1 2) := by
+    have h := (midSwap_natural P (P.id 1) B.δ (P.id 1) B.δ).symm
+    simpa only [P.tensor_id] using h
+  have hperm : P.comp (midSwap P 2 1 2 1)
+      (P.tensor (midSwap P 1 1 1 1) (P.id 2) : P.Hom 6 6) =
+      P.comp (midSwap P 1 2 1 2)
+        (P.tensor (P.id 2) (midSwap P 1 1 1 1) : P.Hom 6 6) := by
+    have hp : PermPROP.comp (midSwap PermPROP 2 1 2 1)
+        (PermPROP.tensor (midSwap PermPROP 1 1 1 1) (PermPROP.id 2) : PermPROP.Hom 6 6) =
+        PermPROP.comp (midSwap PermPROP 1 2 1 2)
+          (PermPROP.tensor (PermPROP.id 2) (midSwap PermPROP 1 1 1 1) : PermPROP.Hom 6 6) := by
+      apply Equiv.ext
+      intro x
+      fin_cases x <;> decide
+    have h := congrArg (PermPROP.elim P).map hp
+    simpa only [PROPFunctor.map_comp, PROPFunctor.map_tensor, PROPFunctor.map_id,
+      elim_midSwap] using h
+  have hL : P.comp (comul2 B) (P.tensor (comul2 B) (P.id 2) : P.Hom 4 6) =
+      P.comp (P.tensor (P.comp B.δ (P.tensor B.δ (P.id 1) : P.Hom 2 3))
+          (P.comp B.δ (P.tensor B.δ (P.id 1) : P.Hom 2 3)) : P.Hom 2 6)
+        (P.comp (midSwap P 2 1 2 1) (P.tensor (midSwap P 1 1 1 1) (P.id 2) : P.Hom 6 6)) := by
+    unfold comul2
+    rw [hmid]
+    calc
+      P.comp (P.comp (P.tensor B.δ B.δ : P.Hom 2 4) (midSwap P 1 1 1 1))
+          (P.tensor (P.comp (P.tensor B.δ B.δ : P.Hom 2 4) (midSwap P 1 1 1 1)) (P.id 2) :
+            P.Hom 4 6)
+        = P.comp (P.tensor B.δ B.δ : P.Hom 2 4)
+            (P.comp (P.comp (midSwap P 1 1 1 1)
+              (P.tensor (P.tensor B.δ B.δ : P.Hom 2 4) (P.id 2) : P.Hom 4 6))
+              (P.tensor (midSwap P 1 1 1 1) (P.id 2) : P.Hom 6 6)) := by
+          have hf : (P.tensor (P.comp (P.tensor B.δ B.δ : P.Hom 2 4) (midSwap P 1 1 1 1))
+              (P.id 2) : P.Hom 4 6) =
+              P.comp (P.tensor (P.tensor B.δ B.δ : P.Hom 2 4) (P.id 2) : P.Hom 4 6)
+                (P.tensor (midSwap P 1 1 1 1) (P.id 2) : P.Hom 6 6) := by
+            rw [P.tensor_comp, P.id_comp]
+          rw [hf]; simp only [P.assoc]
+      _ = P.comp (P.comp (P.tensor B.δ B.δ : P.Hom 2 4)
+            (P.tensor (P.tensor B.δ (P.id 1) : P.Hom 2 3)
+              (P.tensor B.δ (P.id 1) : P.Hom 2 3) : P.Hom 4 6))
+            (P.comp (midSwap P 2 1 2 1)
+              (P.tensor (midSwap P 1 1 1 1) (P.id 2) : P.Hom 6 6)) := by
+          rw [hnatL]; simp only [P.assoc]
+      _ = _ := by rw [P.tensor_comp]
+  have hR : P.comp (comul2 B) (P.tensor (P.id 2) (comul2 B) : P.Hom 4 6) =
+      P.comp (P.tensor (P.comp B.δ (P.tensor (P.id 1) B.δ : P.Hom 2 3))
+          (P.comp B.δ (P.tensor (P.id 1) B.δ : P.Hom 2 3)) : P.Hom 2 6)
+        (P.comp (midSwap P 1 2 1 2) (P.tensor (P.id 2) (midSwap P 1 1 1 1) : P.Hom 6 6)) := by
+    unfold comul2
+    rw [hmid]
+    calc
+      P.comp (P.comp (P.tensor B.δ B.δ : P.Hom 2 4) (midSwap P 1 1 1 1))
+          (P.tensor (P.id 2) (P.comp (P.tensor B.δ B.δ : P.Hom 2 4) (midSwap P 1 1 1 1)) :
+            P.Hom 4 6)
+        = P.comp (P.tensor B.δ B.δ : P.Hom 2 4)
+            (P.comp (P.comp (midSwap P 1 1 1 1)
+              (P.tensor (P.id 2) (P.tensor B.δ B.δ : P.Hom 2 4) : P.Hom 4 6))
+              (P.tensor (P.id 2) (midSwap P 1 1 1 1) : P.Hom 6 6)) := by
+          have hf : (P.tensor (P.id 2)
+              (P.comp (P.tensor B.δ B.δ : P.Hom 2 4) (midSwap P 1 1 1 1)) : P.Hom 4 6) =
+              P.comp (P.tensor (P.id 2) (P.tensor B.δ B.δ : P.Hom 2 4) : P.Hom 4 6)
+                (P.tensor (P.id 2) (midSwap P 1 1 1 1) : P.Hom 6 6) := by
+            rw [P.tensor_comp, P.id_comp]
+          rw [hf]; simp only [P.assoc]
+      _ = P.comp (P.comp (P.tensor B.δ B.δ : P.Hom 2 4)
+            (P.tensor (P.tensor (P.id 1) B.δ : P.Hom 2 3)
+              (P.tensor (P.id 1) B.δ : P.Hom 2 3) : P.Hom 4 6))
+            (P.comp (midSwap P 1 2 1 2)
+              (P.tensor (P.id 2) (midSwap P 1 1 1 1) : P.Hom 6 6)) := by
+          rw [hnatR]; simp only [P.assoc]
+      _ = _ := by rw [P.tensor_comp]
+  rw [hL, hR, B.comul_assoc, hperm]
 
 private theorem comul2_counit_left {P : PROP.{u}} (B : CommBialgInPROP P) :
     P.comp (comul2 B) (P.tensor (P.tensor B.ε B.ε) (P.id 2) : P.Hom 4 2) = P.id 2 := by
-  let FC := FinSetOpPROP.elim B.toCommComonInPROP
-  let dup2 : FinSetOpPROP.Hom 2 4 := (Fin.addCases id id : Fin (2 + 2) → Fin 2)
-  have hfn : FinSetOpPROP.comp dup2
-      (FinSetOpPROP.tensor (FinSetOpPROP.tensor FinSetOpPROP.counit0 FinSetOpPROP.counit0)
-        (FinSetOpPROP.id 2) : FinSetOpPROP.Hom 4 2) = FinSetOpPROP.id 2 := by
-    funext x
-    fin_cases x <;> decide
-  have h := congrArg FC.map hfn
-  rw [FC.map_comp, FC.map_tensor, FC.map_tensor, FC.map_id,
-    FinSetOpPROP.elim_map_counit0] at h
-  rw [comul2_eq_elim B]
-  exact h
+  have hmid : CommBialgInPROP.midSwap4 P = midSwap P 1 1 1 1 := rfl
+  have hid : midSwap P 0 1 0 1 = P.id 2 := by
+    have hp : midSwap PermPROP 0 1 0 1 = PermPROP.id 2 := by
+      apply Equiv.ext
+      intro x
+      fin_cases x <;> decide
+    have h := congrArg (PermPROP.elim P).map hp
+    simpa only [elim_midSwap, PROPFunctor.map_id] using h
+  have hnat : P.comp (midSwap P 1 1 1 1) (P.tensor (P.tensor B.ε B.ε) (P.id 2) : P.Hom 4 2) =
+      P.tensor (P.tensor B.ε (P.id 1) : P.Hom 2 1) (P.tensor B.ε (P.id 1) : P.Hom 2 1) := by
+    have h := (midSwap_natural P B.ε (P.id 1) B.ε (P.id 1)).symm
+    simpa only [P.tensor_id, hid, P.comp_id] using h
+  unfold comul2
+  rw [hmid, P.assoc, hnat, P.tensor_comp, B.counit_left, P.tensor_id]
 
 private theorem comul2_counit_right {P : PROP.{u}} (B : CommBialgInPROP P) :
     P.comp (comul2 B) (P.tensor (P.id 2) (P.tensor B.ε B.ε) : P.Hom 4 2) = P.id 2 := by
-  let FC := FinSetOpPROP.elim B.toCommComonInPROP
-  let dup2 : FinSetOpPROP.Hom 2 4 := (Fin.addCases id id : Fin (2 + 2) → Fin 2)
-  have hfn : FinSetOpPROP.comp dup2
-      (FinSetOpPROP.tensor (FinSetOpPROP.id 2)
-        (FinSetOpPROP.tensor FinSetOpPROP.counit0 FinSetOpPROP.counit0) :
-          FinSetOpPROP.Hom 4 2) = FinSetOpPROP.id 2 := by
-    funext x
-    fin_cases x <;> decide
-  have h := congrArg FC.map hfn
-  rw [FC.map_comp, FC.map_tensor, FC.map_tensor, FC.map_id,
-    FinSetOpPROP.elim_map_counit0] at h
-  rw [comul2_eq_elim B]
-  exact h
+  have hmid : CommBialgInPROP.midSwap4 P = midSwap P 1 1 1 1 := rfl
+  have hid : midSwap P 1 0 1 0 = P.id 2 := by
+    have hp : midSwap PermPROP 1 0 1 0 = PermPROP.id 2 := by
+      apply Equiv.ext
+      intro x
+      fin_cases x <;> decide
+    have h := congrArg (PermPROP.elim P).map hp
+    simpa only [elim_midSwap, PROPFunctor.map_id] using h
+  have hnat : P.comp (midSwap P 1 1 1 1) (P.tensor (P.id 2) (P.tensor B.ε B.ε) : P.Hom 4 2) =
+      P.tensor (P.tensor (P.id 1) B.ε : P.Hom 2 1) (P.tensor (P.id 1) B.ε : P.Hom 2 1) := by
+    have h := (midSwap_natural P (P.id 1) B.ε (P.id 1) B.ε).symm
+    simpa only [P.tensor_id, hid, P.comp_id] using h
+  unfold comul2
+  rw [hmid, P.assoc, hnat, P.tensor_comp, B.counit_right, P.tensor_id]
 
 /-- Binary convolution on `P.Hom 2 1`. -/
 private def conv2 {P : PROP.{u}} (B : CommBialgInPROP P) (f g : P.Hom 2 1) : P.Hom 2 1 :=
@@ -708,7 +787,7 @@ theorem antipode_comp_antipode {P : PROP.{u}} (H : HopfAlgInPROP P) :
 
 end HopfAlgInPROP
 
-/-! ### Canonical Bridges: `ℕ`, `ZMod 2`, `ℤ`, and `MatAddPROP R` -/
+/-! ### Canonical Bridges: `ℕ`, `ZMod 2`, and `ℤ` -/
 
 namespace CommBialgInPROP
 
@@ -994,57 +1073,5 @@ def RingBialgInPROP.toHopfAlg {R : Type w} [CommRing R] {P : PROP.{u}}
   antipode := B.scale (-1)
   hopf_left := by
     rw [← B.scale_one, ← B.scale_add (-1) 1, neg_add_cancel, B.scale_zero]
-
-/-! ### Canonical `RingBialgInPROP` and `HopfAlgInPROP` on `MatAddPROP R` -/
-
-/-- `1 × 1` scalar matrix `[r] : 1 ⟶ 1` in `MatAddPROP R`. -/
-def addScale (R : Type u) (r : R) : Matrix (Fin 1) (Fin 1) R :=
-  Matrix.of fun _ _ => r
-
-@[simp]
-theorem addScale_apply (R : Type u) (r : R) (i j : Fin 1) :
-    addScale R r i j = r := rfl
-
-/-- Canonical `R`-bialgebra structure on `MatAddPROP R` for any commutative semiring `R`. -/
-def MatAddPROP.ringBialg (R : Type u) [CommSemiring R] : RingBialgInPROP R (MatAddPROP R) where
-  toCommBialgInPROP := MatAddPROP.commBialg R
-  scale r := addScale R r
-  scale_zero := by
-    apply Matrix.ext; intro i j
-    fin_cases i; fin_cases j
-    simp [MatAddPROP, MatAddPROP.commBialg, MatAddPROP.commMon, MatAddPROP.commComon,
-      addScale, addUnit, addCounit]
-  scale_one := by
-    apply Matrix.ext; intro i j
-    fin_cases i; fin_cases j
-    simp [MatAddPROP, addScale]
-  scale_add r s := by
-    apply Matrix.ext; intro i j
-    fin_cases i; fin_cases j
-    simp [MatAddPROP, MatAddPROP.commBialg, MatAddPROP.commMon, MatAddPROP.commComon,
-      addScale, addMul, addComul, Matrix.mul_apply, Fin.sum_univ_two, addTensor_apply_val]
-  scale_mul r s := by
-    apply Matrix.ext; intro i j
-    fin_cases i; fin_cases j
-    simp [MatAddPROP, addScale, Matrix.mul_apply]
-  scale_μ r := by
-    apply Matrix.ext; intro i j
-    fin_cases i; fin_cases j <;>
-      simp [MatAddPROP, MatAddPROP.commBialg, MatAddPROP.commMon,
-        addScale, addMul, Matrix.mul_apply, Fin.sum_univ_two, addTensor_apply_val]
-  scale_η r := by
-    apply Matrix.ext; intro _ j; exact j.elim0
-  scale_δ r := by
-    apply Matrix.ext; intro i j
-    fin_cases i <;> fin_cases j <;>
-      simp [MatAddPROP, MatAddPROP.commBialg, MatAddPROP.commComon,
-        addScale, addComul, Matrix.mul_apply, Fin.sum_univ_two, addTensor_apply_val]
-  scale_ε r := by
-    apply Matrix.ext; intro i _; exact i.elim0
-
-/-- Canonical Hopf algebra structure on `MatAddPROP R` for any commutative ring `R`
-(with antipode `[-1]`). -/
-def MatAddPROP.hopfAlg (R : Type u) [CommRing R] : HopfAlgInPROP (MatAddPROP R) :=
-  (MatAddPROP.ringBialg R).toHopfAlg
 
 end CoherenceTheorems

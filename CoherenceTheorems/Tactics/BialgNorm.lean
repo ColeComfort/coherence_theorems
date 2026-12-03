@@ -110,12 +110,12 @@ def idMat (n : ℕ) : FlatMat n n :=
 def colList {m k : ℕ} (A : FlatMat m k) : List (List ℕ) :=
   (List.range m).map fun j => A.entries.map fun row => row.getD j 0
 
-/-- Diagrammatic matrix composition matching `MatAddPROP ℕ`: `mulMat A B` computes `B * A`. -/
+/-- Diagrammatic matrix composition matching `MatNatPROP`: `mulMat A B` computes `B * A`. -/
 def mulMat {m k n : ℕ} (A : FlatMat m k) (B : FlatMat k n) : FlatMat m n :=
   let colsA := colList A
   ⟨B.entries.map fun rowB => colsA.map fun colA => dot rowB colA⟩
 
-/-- Block-diagonal direct sum tensor matching `addTensor`. -/
+/-- Block-diagonal direct sum tensor matching `matNatTensor`. -/
 def tensorMat {m₁ n₁ m₂ n₂ : ℕ} (A : FlatMat m₁ n₁) (B : FlatMat m₂ n₂) :
     FlatMat (m₁ + m₂) (n₁ + n₂) :=
   let zerosRight := List.replicate m₂ 0
@@ -207,8 +207,8 @@ theorem toMatrix_tensorMat {m₁ n₁ m₂ n₂ : ℕ} {A : FlatMat m₁ n₁} {
   apply Matrix.ext; intro i j
   change ((A.entries.map (· ++ List.replicate m₂ 0) ++
     B.entries.map (List.replicate m₁ 0 ++ ·)).getD i.val []).getD j.val 0 =
-      addTensor A.toMatrix B.toMatrix i j
-  rw [addTensor_apply_val]
+      matNatTensor A.toMatrix B.toMatrix i j
+  rw [matNatTensor_apply_val]
   have hlenA : (A.entries.map (· ++ List.replicate m₂ 0)).length = n₁ := by
     simp [hA.rows_len]
   have hlenB : (B.entries.map (List.replicate m₁ 0 ++ ·)).length = n₂ := by
@@ -252,16 +252,16 @@ theorem valid_braidMat (m n : ℕ) : (braidMat m n).Valid where
 theorem toMatrix_braidMat (m n : ℕ) :
     (braidMat m n).toMatrix = (MatNatPROP.braid m n : Matrix (Fin (n + m)) (Fin (m + n)) ℕ) := by
   apply Matrix.ext; intro i j
-  change (braidMat m n).entry i.val j.val = permMatrix ℕ (finEquivBraid m n) i j
-  rw [entry_eq_getElem (valid_braidMat m n) i j, permMatrix_apply]
+  change (braidMat m n).entry i.val j.val = matNatPermMatrix (finEquivBraid m n) i j
+  rw [entry_eq_getElem (valid_braidMat m n) i j, matNatPermMatrix_apply]
   simp only [braidMat, List.getElem_map, List.getElem_range]
   have hbv : (finEquivBraid m n j).val = if j.val < m then n + j.val else j.val - m :=
     finEquivBraid_apply_val m n j
   rw [← hbv]
-  by_cases h : i = finEquivBraid m n j
+  by_cases h : finEquivBraid m n j = i
   · subst h; simp
   · have hv : (i.val == (finEquivBraid m n j).val) = false :=
-      beq_false_of_ne (fun heq => h (Fin.ext heq))
+      beq_false_of_ne (fun heq => h (Fin.ext heq).symm)
     simp [h, hv]
 
 theorem valid_castMat {m₁ m₂ n₁ n₂ : ℕ} (hm : m₁ = m₂) (hn : n₁ = n₂) {A : FlatMat m₁ n₁}

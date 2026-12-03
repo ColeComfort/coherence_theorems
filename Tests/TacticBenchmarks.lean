@@ -6,7 +6,7 @@ Authors: CoherenceTheorems contributors
 module
 
 public import CoherenceTheorems.Tactics.SmcWire
-public import CoherenceTheorems.Tactics.ApplyLocal
+public import CoherenceTheorems.Tactics.RewriteLocal
 
 /-!
 # Scaling Benchmarks for `smc_wire` (2, 4, 8, and 16 Wires)

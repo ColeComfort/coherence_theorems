@@ -1,21 +1,66 @@
 # CoherenceTheorems
 
-A Lean 4 + Mathlib4 library formalizing categorical coherence theorems and verified reflective diagrammatic tactics for **symmetric monoidal categories**, **dagger compact closed categories**, **traced monoidal categories**, **Frobenius / hypergraph categories**, and **PROPs**, aimed at formal completeness proofs for quantum circuits and graphical calculi (ZX, ZW, ZH, Interacting Hopf Algebras).
+A Lean 4 + Mathlib4 library formalizing categorical coherence theorems, verified reflective
+diagrammatic tactics, modular semantic models, and formal completeness proofs for **symmetric
+monoidal categories**, **dagger compact closed categories**, **traced monoidal categories**,
+**Frobenius / hypergraph categories**, **PROPs**, and graphical calculi (Interacting Hopf
+Algebras, and upcoming Symplectic / ZX / ZW / ZH calculi).
 
 ## Architecture
 
-See [PLAN.md](PLAN.md) for the full phased roadmap, universal-property design, and verification gates.
+`CoherenceTheorems/` is organized into a strict, acyclic **8-layer architecture** (plus
+`Examples/`), enforced at compile time over Lean's module import graph by
+[`Tests/ArchitectureAudit.lean`](Tests/ArchitectureAudit.lean):
 
-- `CoherenceTheorems/Basic/`: Mixin typeclasses layered cleanly on Mathlib4 (`DaggerCategory`, `CompactClosedCategory`, `SelfDualCompactCategory`, bundled `PROP`, `PresentedPROP`).
-- `CoherenceTheorems/Coherence/`: Mac Lane SMC coherence (`FreeSMC ≃ SList ≃ PermPROP`), Lack's *Composing PROPs*, `Cospan(FinSet)` (Spider Theorem), `Span(FinSet)` (Bialgebra), decorated cospans, Joyal–Street–Verity's `Int`-construction, Kelly–Laplaza / Brauer coherence, and Open Hypergraphs.
-- `CoherenceTheorems/Tactics/`: Verified reflection tactics (`smc_wire`, `apply_local` / `focus_wires`, `brauer_wire`, `spider_fuse`, `dagger_simp`).
-- `CoherenceTheorems/Semantics/`: `MatPROP`, equivalence with `FGModuleCat`, `LinRel`, and completeness transfer.
-- `CoherenceTheorems/Examples/`: Smoke tests and completeness benchmarks.
+```text
+                     CategoryTheory          (Mathlib only; zero Lean Meta)
+                           │
+                        Algebra              (CategoryTheory + Mathlib only)
+                       ╱   │   ╲
+              Coherence    │    ╲            (CategoryTheory + Algebra only)
+               ╱     ╲     │     ╲
+         Rewriting    ╲    │      ╲          (ARS: Mathlib only; DPO/Monogamous: + OpenHypergraph)
+             ╲         ╲   │       │
+              └───► Tactics │      │         (CategoryTheory..Rewriting + Lean)
+                       ╲    │      │
+                        ▼   ▼      ▼
+                       Syntax   Semantics    (Syntax: never Semantics/Completeness;
+                            ╲   ╱             Semantics: CategoryTheory + Algebra only)
+                             ▼ ▼
+                         Completeness        (Bridges Syntax ↔ Semantics + meta-theorems)
+                              │
+                           Examples
+```
+
+- **`CoherenceTheorems/CategoryTheory/`**: Mixin typeclasses on Mathlib4 (`Dagger`,
+  `CompactClosed`, `SelfDual`, `Traced`, `Strictification`), Joyal–Street–Verity's
+  `IntConstruction`, and core `PROP/` infrastructure (`Basic`, `Combinators`, `Presented`,
+  `Perm`, `OnWires`, `Traced`, `SelfDual`, `Composing`, `Scalable`, `CPM`).
+- **`CoherenceTheorems/Algebra/`**: Internal algebraic structures in PROPs (`Frobenius`,
+  `Hopf` / `RingBialgInPROP` / `HopfAlgInPROP`, and `Scalable` thick spiders).
+- **`CoherenceTheorems/Coherence/`**: Structural combinatorial models (`FinSet`, `CospanFinSet`
+  spider theorem, `DecoratedCospan`, `SpanFinSet` bialgebra, `FreeTracedBij`, `Brauer`
+  Kelly–Laplaza / self-dual coherence, and `OpenHypergraph`).
+- **`CoherenceTheorems/Rewriting/`**: Abstract rewriting systems (`ARS`: Strip, Church–Rosser,
+  Newman, Hindley–Rosen) and open-hypergraph DPOI rewriting (`DPO`, `Monogamous`).
+- **`CoherenceTheorems/Tactics/`**: Verified reflective & rewriting tactics (`dagger_simp`,
+  `smc_wire`, `rewrite_local`, `brauer_wire`, `bialg_norm`, `spider_fuse`).
+- **`CoherenceTheorems/Syntax/`**: Pure generator-and-relation presentations and syntactic
+  derived laws (`RingBialgebra` / `HAPROP`, `InteractingHopf` / `IHSp`, `IHRel`, `IH`).
+- **`CoherenceTheorems/Semantics/`**: Concrete mathematical models (`Matrix/MatAdd`,
+  `Matrix/Qudit`, modular `Linear/` semantics over modules, spans, and relations over PIDs).
+- **`CoherenceTheorems/Completeness/`**: Completeness transfer meta-theorems (`Transfer`,
+  `Rewriting`, `Purification`) and formal completeness proofs (`RingBialgebra`,
+  `InteractingHopf` over PIDs and fraction fields).
+- **`CoherenceTheorems/Examples/`**: Smoke tests and circuit verification examples.
+- **`Tests/`**: Automated compile-time audits (`ArchitectureAudit`, `AxiomAudit`,
+  `TacticBenchmarks`).
+
+See [PLAN.md](PLAN.md) for design rules and the phased roadmap.
 
 ## Building
 
 ```bash
 lake exe cache get
-lake build CoherenceTheorems
-lake build Tests
+lake build CoherenceTheorems Tests
 ```

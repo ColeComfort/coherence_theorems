@@ -5,7 +5,7 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
-public import CoherenceTheorems.Algebra.SelfDualPROP
+public import CoherenceTheorems.CategoryTheory.PROP.SelfDual
 public import CoherenceTheorems.Coherence.FreeTracedBij
 
 /-!

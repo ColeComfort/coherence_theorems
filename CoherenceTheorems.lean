@@ -5,41 +5,34 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
-public import CoherenceTheorems.Basic.Dagger
-public import CoherenceTheorems.Basic.DaggerStrict
-public import CoherenceTheorems.Basic.CompactClosed
-public import CoherenceTheorems.Basic.SelfDual
-public import CoherenceTheorems.Basic.PROP
-public import CoherenceTheorems.Basic.PresentedPROP
-public import CoherenceTheorems.Basic.PROPCombinators
+public import CoherenceTheorems.CategoryTheory
 public import CoherenceTheorems.Algebra
-public import CoherenceTheorems.Coherence.PermPROP
-public import CoherenceTheorems.Coherence.FinSetPROP
-public import CoherenceTheorems.Coherence.ComposingPROPs
-public import CoherenceTheorems.Coherence.CospanFinSet
-public import CoherenceTheorems.Coherence.SpanFinSet
-public import CoherenceTheorems.Coherence.MatAddCoherence
-public import CoherenceTheorems.Coherence.DecoratedCospan
-public import CoherenceTheorems.Coherence.TracedSMC
-public import CoherenceTheorems.Coherence.FreeTracedBij
-public import CoherenceTheorems.Coherence.IntConstruction
-public import CoherenceTheorems.Coherence.Brauer
-public import CoherenceTheorems.Coherence.CPM
-public import CoherenceTheorems.Coherence.Scalable
-public import CoherenceTheorems.Coherence.OpenHypergraphs
-public import CoherenceTheorems.Coherence.DPORewriting
-public import CoherenceTheorems.Coherence.ARS
-public import CoherenceTheorems.Semantics.MatPROP
-public import CoherenceTheorems.Semantics.FGModuleBridge
-public import CoherenceTheorems.Semantics.LinRel
-public import CoherenceTheorems.Semantics.Linear
-public import CoherenceTheorems.Coherence.InteractingHopf
-public import CoherenceTheorems.Semantics.CompletenessTransfer
-public import CoherenceTheorems.Tactics.DaggerSimp
-public import CoherenceTheorems.Tactics.SmcWire
-public import CoherenceTheorems.Tactics.ApplyLocal
-public import CoherenceTheorems.Tactics.SpiderFuse
-public import CoherenceTheorems.Tactics.BrauerWire
-public import CoherenceTheorems.Tactics.BialgNorm
-public import CoherenceTheorems.Examples.SmokeTests
-public import CoherenceTheorems.Examples.Circuits
+public import CoherenceTheorems.Coherence
+public import CoherenceTheorems.Rewriting
+public import CoherenceTheorems.Tactics
+public import CoherenceTheorems.Syntax
+public import CoherenceTheorems.Semantics
+public import CoherenceTheorems.Completeness
+public import CoherenceTheorems.Examples
+
+/-!
+# CoherenceTheorems Root Barrel
+
+Re-exports all 8 orthogonal layers of `CoherenceTheorems` plus `Examples`:
+
+1. `CategoryTheory` — dagger, compact closed, self-dual, traced, `Int`, strictification, and core
+   `PROP` infrastructure (Mathlib only, zero `Lean` meta).
+2. `Algebra` — internal monoids, Frobenius algebras, bialgebras, Hopf algebras, and scalable
+   spiders in arbitrary PROPs (`CategoryTheory` + Mathlib only).
+3. `Coherence` — combinatorial models of structural coherence (`FinSet`, `CospanFinSet`,
+   `DecoratedCospan`, `SpanFinSet`, `FreeTracedBij`, `Brauer`, `OpenHypergraph`).
+4. `Rewriting` — abstract rewriting systems (`ARS`) and DPOI hypergraph rewriting (`DPO`,
+   `Monogamous`).
+5. `Tactics` — kernel-verified proof-by-reflection tactics (`dagger_simp`, `smc_wire`,
+   `rewrite_local`, `brauer_wire`, `spider_fuse`, `bialg_norm`).
+6. `Syntax` — pure generator-and-relation graphical calculi (`HAPROP`, `IHSp`, `IHRel`, `IH`).
+7. `Semantics` — concrete mathematical models (`Matrix`, `Linear`).
+8. `Completeness` — general transfer/rewriting/purification frameworks and concrete completeness
+   theorems bridging `Syntax` and `Semantics`.
+9. `Examples` — smoke tests and quantum circuit examples.
+-/

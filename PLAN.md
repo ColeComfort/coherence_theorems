@@ -3,30 +3,82 @@
 ## Toolchain & Dependencies
 - Lean 4: `v4.36.0`
 - Mathlib4: `v4.36.0` (sole external dependency; no external research repos pinned)
-- Strict Lean options: `autoImplicit = false`, `relaxedAutoImplicit = false`, `weak.linter.mathlibStandardSet = true`
-- Axiom hygiene: only `propext`, `Classical.choice`, `Quot.sound` (zero `sorryAx`, zero `native_decide` / `Lean.ofReduceBool`)
+- Strict Lean options: `autoImplicit = false`, `relaxedAutoImplicit = false`,
+  `weak.linter.mathlibStandardSet = true`
+- Axiom hygiene: only `propext`, `Classical.choice`, `Quot.sound` (zero `sorryAx`,
+  zero `native_decide` / `Lean.ofReduceBool`), verified at compile time by `Tests/AxiomAudit.lean`.
+- Layer discipline: strict acyclic 8-layer import DAG verified at compile time by
+  `Tests/ArchitectureAudit.lean`.
+
+## Strict 8-Layer Architecture
+
+1. **`CategoryTheory/`** *(Mathlib only; zero Lean Meta)*
+   - Categorical mixins (`Dagger`, `CompactClosed`, `SelfDual`, `Traced`, `Strictification`),
+     Joyal–Street–Verity `IntConstruction`, and bundled `PROP/` (`Basic` with `IsFull` /
+     `IsFaithful` / `PROPEquiv`, `Combinators`, `Presented`, `Perm`, `OnWires`, `Traced`,
+     `SelfDual`, `Composing`, `Scalable`, `CPM`).
+2. **`Algebra/`** *(CategoryTheory + Mathlib only)*
+   - Internal structures in PROPs: `Frobenius` (commutative monoids, Frobenius & phase
+     Frobenius algebras), `Hopf` (commutative bialgebras, Hopf algebras, ring bialgebras),
+     and `Scalable` (thick spiders).
+3. **`Coherence/`** *(CategoryTheory + Algebra only)*
+   - Combinatorial models of structural coherence: `FinSet`, `CospanFinSet` (Spider Theorem),
+     `DecoratedCospan`, `SpanFinSet` (Bialgebra), `FreeTracedBij`, `Brauer` (Kelly–Laplaza
+     & self-dual coherence), and `OpenHypergraph`.
+4. **`Rewriting/`** *(ARS: Mathlib only; DPO / Monogamous: + `Coherence/OpenHypergraph`)*
+   - Abstract Rewriting Systems (`ARS`: Strip, Church–Rosser, Newman, Hindley–Rosen) and
+     BGKSZ DPOI hypergraph rewriting (`DPO`, `Monogamous`).
+5. **`Tactics/`** *(CategoryTheory + Algebra + Coherence + Rewriting + Lean)*
+   - Proof-by-reflection and local-rewriting tactics: `DaggerSimp`, `SmcWire`, `RewriteLocal`,
+     `BrauerWire`, `BialgNorm`, `SpiderFuse` (and upcoming reflective `DPO` tactics).
+6. **`Syntax/`** *(Never imports `Semantics` or `Completeness`)*
+   - Pure generator-and-relation graphical calculi and syntactic derived laws:
+     `RingBialgebra` (`HAPROP`), `InteractingHopf` (`IHSp`, `IHRel`, `IH`).
+7. **`Semantics/`** *(CategoryTheory + Algebra only)*
+   - Concrete mathematical models: `Matrix/{MatAdd,Qudit}` and modular `Linear/` models
+     (`FGModuleBridge`, `FreeMod`, `LinSpan`, `LinRel`, `LinRelMod`, `SpanToRel`).
+8. **`Completeness/`** *(Sole bridge between `Syntax` and `Semantics`)*
+   - Completeness-transfer meta-theorems (`Transfer`, `Rewriting`, `Purification`) and
+     calculus completeness proofs (`RingBialgebra`, `InteractingHopf/{MatrixPresentation,Span,Rel}`).
 
 ## Core Design Rules
 1. **Mixin typeclasses on Mathlib4 (zero diamonds)**:
    - `DaggerCategory` is a mixin taking `[Category C]`.
-   - `CompactClosedCategory` layers on Mathlib's `[MonoidalCategory C] [SymmetricCategory C] [RightRigidCategory C]`.
-   - `SelfDualCompactCategory` provides explicit `cup`/`cap` with a `scoped instance` (not global) to `ExactPairing X X` / `RightRigidCategory`.
+   - `CompactClosedCategory` layers on Mathlib's
+     `[MonoidalCategory C] [SymmetricCategory C] [RightRigidCategory C]`.
+   - `SelfDualCompactCategory` provides explicit `cup`/`cap` with a `scoped instance`
+     (not global) to `ExactPairing X X` / `RightRigidCategory`.
 2. **Bundled `PROP` with non-colliding `P.Obj` wrapper**:
    - Never register a global `Category ℕ` instance.
-   - Every bundled `P : PROP` exposes an object type `P.Obj` (isomorphic to `ℕ`) equipped with full Mathlib `Category`, `MonoidalCategory`, and `SymmetricCategory` instances, following Mathlib's `Bicategory.Strict` `eqToIso` discipline.
+   - Every bundled `P : PROP` exposes `P.Obj` (isomorphic to `ℕ`) equipped with Mathlib
+     `Category`, `MonoidalCategory`, and `SymmetricCategory` instances, following Mathlib's
+     `Bicategory.Strict` `eqToIso` discipline.
 3. **Universal properties over brute-force term rewriting**:
-   - **Lack's *Composing PROPs*** (distributive laws $\mathcal{Q} ; \mathcal{P} \Rightarrow \mathcal{P} ; \mathcal{Q}$) → Spider Theorem ($\mathbf{Cospan}(\mathbf{FinSet})$), Bialgebra coherence ($\mathbf{Span}(\mathbf{FinSet})$), and $\mathbf{LinRel}_R$.
-   - **Joyal–Street–Verity $\mathrm{Int}$-construction** + constructive path-following loop-preserving trace on finite bijections → Kelly–Laplaza & Self-Dual Brauer coherence.
-   - **Decorated / Structured Cospans** → phase-decorated spiders & Open Hypergraphs $\mathbf{Cospan}(\mathbf{Hyp}_\Sigma)$.
+   - Lack's *Composing PROPs* → Spider Theorem (`CospanFinSet`), Bialgebra (`SpanFinSet`),
+     and `InteractingHopf` (`IHSp`, `IHRel`, `IH`).
+   - Joyal–Street–Verity `Int`-construction + constructive path-following trace on finite
+     bijections → Kelly–Laplaza & Self-Dual Brauer coherence.
+   - Decorated / Structured Cospans → phase-decorated spiders & `OpenHypergraph`.
 4. **Quotient encapsulation**:
-   - Every quotient (`PresentedPROP`, Lack's coend, `Cospan`) immediately exposes `lift`, `lift_mk`, `hom_ext`, and `inductionOn`.
+   - Every quotient (`PresentedPROP`, `QuotPROP`, `CoprodPROP`, Lack's coend, `Cospan`)
+     immediately exposes `lift`/`elim`, `lift_mk`, `hom_ext`, and `inductionOn`.
 5. **Proof-by-reflection tactics**:
-   - Tiny verified AST + computable normalizer + one soundness theorem + kernel `decide`.
+   - Verified computable normalizer + one soundness theorem + kernel `rfl` (never `native_decide`).
 
-## Phases
-- **Phase 0**: Toolchain, `lakefile.toml`, CI, axiom audit scaffold.
-- **Phase 1**: Core `Basic/` interfaces (`Dagger`, `DaggerStrict`, `CompactClosed`, `SelfDual`, `PROP`, `PresentedPROP`), `DaggerSimp`, and compiling `SmokeTests.lean` validating downstream ergonomics.
-- **Phase 2**: SMC coherence (`SymmetricLists`, `FreeSMC`, `PermPROP`) + reflective `smc_wire` and `apply_local` / `focus_wires`.
-- **Phase 3 (Track C)**: `FinSetPROP`, Lack's *Composing PROPs*, `Cospan(FinSet)` (Spider Theorem), `Span(FinSet)` (Bialgebra), Decorated Cospans, and `spider_fuse`.
-- **Phase 4 (Track D)**: `TracedSMC`, `FreeTracedBij` (path-following + loop multisets), `IntConstruction`, `Brauer` (Kelly–Laplaza + Self-Dual), and `brauer_wire`.
-- **Phase 5 (Track E)**: `MatPROP`, `FGModuleBridge`, `LinRel`, `CompletenessTransfer`, `OpenHypergraphs`, and completeness benchmarks (`IH_R ≃ LinRel_R`, CNOT/Phase polynomials, Stabilizer ZX / `LagRel_F2`).
+## Status & Next Milestones
+- **Completed**:
+  - Core categorical mixins, `IntConstruction`, `PROP` combinators, `Scalable`, `CPM`.
+  - Structural coherence: `PermPROP`, `FinSet`, `CospanFinSet`, `DecoratedCospan`,
+    `SpanFinSet`, `FreeTracedBij`, `Brauer`, `OpenHypergraph`.
+  - Rewriting foundations: `ARS`, `DPO`, `Monogamous`.
+  - Tactics: `dagger_simp`, `smc_wire`, `rewrite_local`, `brauer_wire`, `bialg_norm`,
+    `spider_fuse`.
+  - Modular linear semantics over PIDs (`MatAdd`, `Qudit`, `FreeMod`, `LinSpan`, `LinRel`,
+    `LinRelMod`, `SpanToRel`).
+  - Completeness: `HAPROP ≃ MatAddPROP ≃ FGFreeMod`, `IHSp ≃ SpanMatPROP ≃ LinSpanFGFree`,
+    `IHRel ≃ LinRelPROP R ≃ LinRelFGFree R`, and `IH ≃ LinRelPROP (FractionRing R)`.
+  - Strict 8-layer architecture with compile-time `ArchitectureAudit` and `AxiomAudit`.
+- **Next**:
+  - Reflective BGKSZ DPOI tactic suite (`Tactics/DPO/`: `dpo_iso`, `dpo_matches`, `dpo_prove`).
+  - Unified Graphical Symplectic Algebra (`GSA`/`GASA`) & Delayed Stabilizer ZX (`DZX`)
+    parameterized modularly over arbitrary involutive fields `(K, ★)`.

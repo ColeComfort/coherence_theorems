@@ -5,8 +5,8 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
-public import CoherenceTheorems.Coherence.FinSetPROP
-public import CoherenceTheorems.Coherence.ComposingPROPs
+public import CoherenceTheorems.Coherence.FinSet
+public import CoherenceTheorems.CategoryTheory.PROP.Composing
 
 /-!
 # `CospanFinSetPROP` and the Spider Theorem (Special Commutative Frobenius Algebras)
@@ -1267,11 +1267,11 @@ theorem elim_map_spiderCospan {P : PROP.{u}} (F : SpecialCommFrobInPROP P) (m n 
     (elim F).map (spiderCospan m n) = F.spider m n := by
   change P.comp ((FinSetPROP.elim F.toCommMonInPROP).map (fun _ : Fin m => (0 : Fin 1)))
       ((FinSetOpPROP.elim F.toCommComonInPROP).map (fun _ : Fin n => (0 : Fin 1))) =
-    P.comp (FinSetPROP.mergeN F.toCommMonInPROP m)
+    P.comp (CommMonInPROP.mergeN F.toCommMonInPROP m)
       (SpecialCommFrobInPROP.splitN F.toCommComonInPROP n)
   let z : ∀ k : ℕ, FinSetPROP.Hom k 1 := fun _ _ => 0
   have hmerge : ∀ {R : PROP.{u}} (M : CommMonInPROP R) (k : ℕ),
-      (FinSetPROP.elim M).map (z k) = FinSetPROP.mergeN M k := by
+      (FinSetPROP.elim M).map (z k) = CommMonInPROP.mergeN M k := by
     intro R M k
     induction k with
     | zero =>

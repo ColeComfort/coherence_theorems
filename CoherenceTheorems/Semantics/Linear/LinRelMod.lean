@@ -8,10 +8,10 @@ module
 public import Mathlib.Algebra.Category.ModuleCat.Basic
 public import Mathlib.CategoryTheory.Monoidal.Braided.Basic
 public import Mathlib.LinearAlgebra.Prod
-public import CoherenceTheorems.Basic.Dagger
-public import CoherenceTheorems.Basic.SelfDual
-public import CoherenceTheorems.Semantics.LinRel
+public import CoherenceTheorems.CategoryTheory.Dagger
+public import CoherenceTheorems.CategoryTheory.SelfDual
 public import CoherenceTheorems.Semantics.Linear.FreeMod
+public import CoherenceTheorems.Semantics.Linear.LinRel
 
 /-!
 # Non-Strict Linear Relations (`LinRelMod R` and `LinRelFGFree R`)

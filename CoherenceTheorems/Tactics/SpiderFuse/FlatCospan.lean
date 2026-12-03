@@ -1593,7 +1593,7 @@ theorem eval_valid_and_denote {G : Type} [AddCommMonoid G] {P : PROP.{u}}
       rw [FlatCospan.toDecoratedCospan_spider, DecoratedCospanPROP.elim_map_spiderCospan,
         PhaseFrobInPROP.spider_zero_phase]
       unfold SpecialCommFrobInPROP.spider
-      rw [FinSetPROP.mergeN_one, P.id_comp]; rfl⟩
+      rw [CommMonInPROP.mergeN_one, P.id_comp]; rfl⟩
   | _, _, .phase g =>
     ⟨FlatCospan.valid_spider g 1 1, by
       dsimp only [denote, eval]
@@ -1695,8 +1695,8 @@ theorem unphased_bone_eq_denote {G : Type} [AddCommMonoid G] {P : PROP.{u}}
 
 theorem mergeN_eq_denote {G : Type} [AddCommMonoid G] {P : PROP.{u}}
     (F : PhaseFrobInPROP G P) (m : ℕ) :
-    FinSetPROP.mergeN F.toCommMonInPROP m = (SpiderExpr.spider (0 : G) m 1).denote F := by
-  change FinSetPROP.mergeN F.toCommMonInPROP m = F.spider 0 m 1
+    CommMonInPROP.mergeN F.toCommMonInPROP m = (SpiderExpr.spider (0 : G) m 1).denote F := by
+  change CommMonInPROP.mergeN F.toCommMonInPROP m = F.spider 0 m 1
   rw [F.spider_zero_phase]
   unfold SpecialCommFrobInPROP.spider
   rw [SpecialCommFrobInPROP.splitN_one, P.comp_id]
@@ -1708,7 +1708,7 @@ theorem splitN_eq_denote {G : Type} [AddCommMonoid G] {P : PROP.{u}}
   change SpecialCommFrobInPROP.splitN F.toCommComonInPROP n = F.spider 0 1 n
   rw [F.spider_zero_phase]
   unfold SpecialCommFrobInPROP.spider
-  rw [FinSetPROP.mergeN_one, P.id_comp]
+  rw [CommMonInPROP.mergeN_one, P.id_comp]
 
 section ObjBridge
 

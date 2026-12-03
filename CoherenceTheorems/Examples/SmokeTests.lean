@@ -6,11 +6,11 @@ Authors: CoherenceTheorems contributors
 module
 
 public import Mathlib.Algebra.Category.FGModuleCat.Basic
-public import CoherenceTheorems.Basic.Dagger
-public import CoherenceTheorems.Basic.CompactClosed
-public import CoherenceTheorems.Basic.SelfDual
-public import CoherenceTheorems.Basic.PROP
-public import CoherenceTheorems.Basic.PresentedPROP
+public import CoherenceTheorems.CategoryTheory.Dagger
+public import CoherenceTheorems.CategoryTheory.CompactClosed
+public import CoherenceTheorems.CategoryTheory.SelfDual
+public import CoherenceTheorems.CategoryTheory.PROP.Basic
+public import CoherenceTheorems.CategoryTheory.PROP.Presented
 public import CoherenceTheorems.Tactics.DaggerSimp
 
 /-!

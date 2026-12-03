@@ -5,11 +5,11 @@ Authors: CoherenceTheorems contributors
 -/
 module
 
-public import CoherenceTheorems.Basic.Dagger
-public import CoherenceTheorems.Basic.CompactClosed
-public import CoherenceTheorems.Basic.SelfDual
-public import CoherenceTheorems.Basic.PROP
-public import CoherenceTheorems.Algebra.SelfDualPROP
+public import CoherenceTheorems.CategoryTheory.Dagger
+public import CoherenceTheorems.CategoryTheory.CompactClosed
+public import CoherenceTheorems.CategoryTheory.SelfDual
+public import CoherenceTheorems.CategoryTheory.PROP.Basic
+public import CoherenceTheorems.CategoryTheory.PROP.SelfDual
 
 /-!
 # The `dagger_simp` Tactic
@@ -37,11 +37,6 @@ variable (D : DaggerPROP.{u}) [SelfDualPROP D.toPROP] [SelfDualDaggerPROP D]
 theorem dagger_caps (k : ℕ) :
     D.dagger (SelfDualPROP.caps D.toPROP k) = SelfDualPROP.cups D.toPROP k := by
   rw [← dagger_cups D k, D.dagger_dagger]
-
-/-- The `n`-wire cap is the dagger of the `n`-wire cup in any `SelfDualDaggerPROP`. -/
-theorem dagger_capN (n : ℕ) :
-    D.dagger (SelfDualPROP.capN D.toPROP n) = SelfDualPROP.cupN D.toPROP n := by
-  rw [← dagger_cupN D n, D.dagger_dagger]
 
 end SelfDualDaggerPROP
 

@@ -6,9 +6,9 @@ Authors: CoherenceTheorems contributors
 module
 
 public import Mathlib.Algebra.Group.PUnit
-public import CoherenceTheorems.Basic.PROP
-public import CoherenceTheorems.Coherence.PermPROP
-public import CoherenceTheorems.Algebra.SelfDualPROP
+public import CoherenceTheorems.CategoryTheory.PROP.Basic
+public import CoherenceTheorems.CategoryTheory.PROP.Perm
+public import CoherenceTheorems.CategoryTheory.PROP.SelfDual
 
 /-!
 # Algebraic Structures in PROPs
@@ -92,6 +92,29 @@ def map {P : PROP.{u}} {Q : PROP.{v}} (F : PROPFunctor P Q) (M : CommMonInPROP P
     have h := congrArg F.map M.mul_comm
     simpa only [F.map_comp, F.map_braid] using h
 
+/-- Iterated `k`-ary merge `k ⟶ 1` built from a commutative monoid `M` in `P`. -/
+def mergeN {P : PROP.{u}} (M : CommMonInPROP P) : (k : ℕ) → P.Hom k 1
+  | 0 => M.η
+  | k + 1 => P.comp (P.tensor (mergeN M k) (P.id 1)) M.μ
+
+@[simp]
+theorem mergeN_zero {P : PROP.{u}} (M : CommMonInPROP P) :
+    M.mergeN 0 = M.η := rfl
+
+theorem mergeN_succ {P : PROP.{u}} (M : CommMonInPROP P) (k : ℕ) :
+    M.mergeN (k + 1) = P.comp (P.tensor (M.mergeN k) (P.id 1)) M.μ := rfl
+
+@[simp]
+theorem mergeN_one {P : PROP.{u}} (M : CommMonInPROP P) :
+    M.mergeN 1 = P.id 1 :=
+  M.unit_left
+
+@[simp]
+theorem mergeN_two {P : PROP.{u}} (M : CommMonInPROP P) :
+    M.mergeN 2 = M.μ := by
+  change P.comp (P.tensor (M.mergeN 1) (P.id 1)) M.μ = M.μ
+  rw [mergeN_one, P.tensor_id, P.id_comp]
+
 end CommMonInPROP
 
 namespace CommComonInPROP
@@ -124,30 +147,6 @@ def map {P : PROP.{u}} {Q : PROP.{v}} (F : PROPFunctor P Q) (C : CommComonInPROP
     simpa only [F.map_comp, F.map_braid] using h
 
 end CommComonInPROP
-
-namespace FinSetPROP
-
-/-- Iterated `k`-ary merge `k ⟶ 1` built from a commutative monoid `M` in `P`. -/
-def mergeN {P : PROP.{u}} (M : CommMonInPROP P) : (k : ℕ) → P.Hom k 1
-  | 0 => M.η
-  | k + 1 => P.comp (P.tensor (mergeN M k) (P.id 1)) M.μ
-
-@[simp]
-theorem mergeN_zero {P : PROP.{u}} (M : CommMonInPROP P) :
-    mergeN M 0 = M.η := rfl
-
-@[simp]
-theorem mergeN_one {P : PROP.{u}} (M : CommMonInPROP P) :
-    mergeN M 1 = P.id 1 :=
-  M.unit_left
-
-@[simp]
-theorem mergeN_two {P : PROP.{u}} (M : CommMonInPROP P) :
-    mergeN M 2 = M.μ := by
-  change P.comp (P.tensor (mergeN M 1) (P.id 1)) M.μ = M.μ
-  rw [mergeN_one, P.tensor_id, P.id_comp]
-
-end FinSetPROP
 
 /-! ### Commutative Bialgebras in a PROP -/
 
@@ -203,16 +202,16 @@ namespace SpecialCommFrobInPROP
 
 /-- `n`-ary comultiplication `1 ⟶ n` obtained by viewing `C` in `P.op`. -/
 def splitN {P : PROP.{u}} (C : CommComonInPROP P) (n : ℕ) : P.Hom 1 n :=
-  FinSetPROP.mergeN C.toOp n
+  C.toOp.mergeN n
 
 @[simp]
 theorem splitN_zero {P : PROP.{u}} (C : CommComonInPROP P) : splitN C 0 = C.ε := rfl
 
 theorem splitN_one {P : PROP.{u}} (C : CommComonInPROP P) : splitN C 1 = P.id 1 :=
-  FinSetPROP.mergeN_one C.toOp
+  C.toOp.mergeN_one
 
 theorem splitN_two {P : PROP.{u}} (C : CommComonInPROP P) : splitN C 2 = C.δ :=
-  FinSetPROP.mergeN_two C.toOp
+  C.toOp.mergeN_two
 
 /-- Derived right Frobenius law: `(id 1 ⊗ δ) ≫ (μ ⊗ id 1) = μ ≫ δ`. -/
 theorem frob_right {P : PROP.{u}} (F : SpecialCommFrobInPROP P) :
@@ -266,7 +265,7 @@ theorem frob_right {P : PROP.{u}} (F : SpecialCommFrobInPROP P) :
 
 /-- The `(m, n)` spider `m ⟶ n`: merge `m` inputs into one wire, then split into `n` outputs. -/
 def spider {P : PROP.{u}} (F : SpecialCommFrobInPROP P) (m n : ℕ) : P.Hom m n :=
-  P.comp (FinSetPROP.mergeN F.toCommMonInPROP m) (splitN F.toCommComonInPROP n)
+  P.comp (F.toCommMonInPROP.mergeN m) (splitN F.toCommComonInPROP n)
 
 /-- The closed disconnected "bone" scalar `0 ⟶ 0`: `η ≫ ε`. -/
 def bone {P : PROP.{u}} (F : SpecialCommFrobInPROP P) : P.Hom 0 0 :=
@@ -278,17 +277,17 @@ theorem spider_zero_zero {P : PROP.{u}} (F : SpecialCommFrobInPROP P) :
 theorem spider_one_one {P : PROP.{u}} (F : SpecialCommFrobInPROP P) :
     F.spider 1 1 = P.id 1 := by
   unfold spider
-  rw [FinSetPROP.mergeN_one, splitN_one, P.id_comp]
+  rw [CommMonInPROP.mergeN_one, splitN_one, P.id_comp]
 
 theorem spider_two_one {P : PROP.{u}} (F : SpecialCommFrobInPROP P) :
     F.spider 2 1 = F.μ := by
   unfold spider
-  rw [FinSetPROP.mergeN_two, splitN_one, P.comp_id]
+  rw [CommMonInPROP.mergeN_two, splitN_one, P.comp_id]
 
 theorem spider_one_two {P : PROP.{u}} (F : SpecialCommFrobInPROP P) :
     F.spider 1 2 = F.δ := by
   unfold spider
-  rw [FinSetPROP.mergeN_one, splitN_two, P.id_comp]
+  rw [CommMonInPROP.mergeN_one, splitN_two, P.id_comp]
 
 /-- Push forward a special commutative Frobenius algebra along any `PROPFunctor`. -/
 def map {P : PROP.{u}} {Q : PROP.{v}} (G : PROPFunctor P Q) (F : SpecialCommFrobInPROP P) :
@@ -523,7 +522,7 @@ theorem phase_comul_right (F : PhaseFrobInPROP G P) (g : G) :
 
 /-- Phase-labeled `(m, n)` spider `m ⟶ n`: merge `m` wires, apply `phase g`, split into `n`. -/
 def spider (F : PhaseFrobInPROP G P) (g : G) (m n : ℕ) : P.Hom m n :=
-  P.comp (FinSetPROP.mergeN F.toCommMonInPROP m)
+  P.comp (F.toCommMonInPROP.mergeN m)
     (P.comp (F.phase g) (SpecialCommFrobInPROP.splitN F.toCommComonInPROP n))
 
 /-- Phase-labeled disconnected closed bone `0 ⟶ 0`: `η ≫ phase g ≫ ε`. -/
@@ -538,7 +537,63 @@ theorem spider_zero_phase (F : PhaseFrobInPROP G P) (m n : ℕ) :
 theorem spider_one_one (F : PhaseFrobInPROP G P) (g : G) :
     F.spider g 1 1 = F.phase g := by
   unfold spider
-  rw [FinSetPROP.mergeN_one, SpecialCommFrobInPROP.splitN_one, P.comp_id, P.id_comp]
+  rw [CommMonInPROP.mergeN_one, SpecialCommFrobInPROP.splitN_one, P.comp_id, P.id_comp]
+
+/-- Tensor product of `n` phase gates `F.phase (φ 0) ⊗ ... ⊗ F.phase (φ (n - 1))`. -/
+def tensorPhase (F : PhaseFrobInPROP G P) : ∀ (n : ℕ), (Fin n → G) → P.Hom n n
+  | 0, _ => P.id 0
+  | n + 1, φ => P.tensor (tensorPhase F n (fun i => φ i.castSucc)) (F.phase (φ (Fin.last n)))
+
+theorem tensorPhase_zero (F : PhaseFrobInPROP G P) (n : ℕ) :
+    F.tensorPhase n (fun _ => 0) = P.id n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    dsimp only [tensorPhase]
+    rw [ih, F.phase_zero, P.tensor_id]
+
+theorem tensorPhase_add (F : PhaseFrobInPROP G P) (n : ℕ) (φ₁ φ₂ : Fin n → G) :
+    P.comp (F.tensorPhase n φ₁) (F.tensorPhase n φ₂) =
+      F.tensorPhase n (fun i => φ₁ i + φ₂ i) := by
+  induction n with
+  | zero => exact P.id_comp (P.id 0)
+  | succ n ih =>
+    dsimp only [tensorPhase]
+    rw [P.tensor_comp, ih, F.phase_add]
+
+theorem tensorPhase_append (F : PhaseFrobInPROP G P) (m n : ℕ)
+    (φ₁ : Fin m → G) (φ₂ : Fin n → G) :
+    F.tensorPhase (m + n) (Fin.addCases φ₁ φ₂) =
+      P.tensor (F.tensorPhase m φ₁) (F.tensorPhase n φ₂) := by
+  induction n with
+  | zero =>
+    have hz : (Fin.addCases (m := m) (n := 0) φ₁ φ₂ : Fin (m + 0) → G) = φ₁ := by
+      funext i; exact Fin.addCases_left i
+    change F.tensorPhase m (Fin.addCases (m := m) (n := 0) φ₁ φ₂) =
+      P.tensor (F.tensorPhase m φ₁) (P.id 0)
+    rw [hz]
+    have hzr := P.tensor_zero_right (F.tensorPhase m φ₁)
+    simpa only [homCast_rfl] using hzr.symm
+  | succ n ih =>
+    dsimp only [tensorPhase]
+    change P.tensor
+        (F.tensorPhase (m + n)
+          (fun i : Fin (m + n) => Fin.addCases (m := m) (n := n + 1) φ₁ φ₂ i.castSucc))
+        (F.phase (Fin.addCases (m := m) (n := n + 1) φ₁ φ₂ (Fin.last (m + n)))) = _
+    have hL : (fun i : Fin (m + n) => Fin.addCases (m := m) (n := n + 1) φ₁ φ₂ i.castSucc) =
+        Fin.addCases (m := m) (n := n) φ₁ (fun j : Fin n => φ₂ j.castSucc) := by
+      funext x
+      refine Fin.addCases (fun a => ?_) (fun b => ?_) x
+      · have h : (Fin.castAdd n a).castSucc = Fin.castAdd (n + 1) a := by apply Fin.ext; simp
+        rw [h, Fin.addCases_left, Fin.addCases_left]
+      · have h : (Fin.natAdd m b).castSucc = Fin.natAdd m b.castSucc := by apply Fin.ext; simp
+        rw [h, Fin.addCases_right, Fin.addCases_right]
+    have hR : Fin.addCases (m := m) (n := n + 1) φ₁ φ₂ (Fin.last (m + n)) = φ₂ (Fin.last n) := by
+      have : Fin.last (m + n) = Fin.natAdd m (Fin.last n) := by apply Fin.ext; simp
+      rw [this, Fin.addCases_right]
+    rw [hL, hR, ih]
+    simpa only [homCast_rfl] using P.tensor_assoc (F.tensorPhase m φ₁)
+      (F.tensorPhase n (fun j => φ₂ j.castSucc)) (F.phase (φ₂ (Fin.last n)))
 
 /-- View `F` in `P.op` (reversing `μ ↔ δ`, `η ↔ ε`, keeping `phase g`). -/
 def toOp (F : PhaseFrobInPROP G P) : PhaseFrobInPROP G P.op where
