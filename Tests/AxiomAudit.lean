@@ -186,3 +186,9 @@ private def checkNoForbiddenAxioms (declName : Name) : CommandElabM Unit := do
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.ihsp_blackCup_slide_scale
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.ihsp_c_wμ_eq
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.ihsp_g_wη_eq_cup_c
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_native_dagger
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_dagger_cup_bend
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_native_dagger
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_rw_interactive_chain
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_rw_backward_step
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_oriented_with_distractors

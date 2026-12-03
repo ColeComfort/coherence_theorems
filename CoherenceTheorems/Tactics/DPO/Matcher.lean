@@ -379,39 +379,121 @@ def checkConvexMatch (_L G : FlatOpenHyp) (m : FlatHomWitness) : Bool :=
         bfs fuel' (rest ++ adj.getD v []) vis'
   bfs (G.numV * (G.edges.length + 1) + 1) startOut (Array.replicate G.numV false)
 
-/-! ### Match Enumeration (for `dpo_matches`) -/
+/-! ### Rule Orientation, Structural Fingerprinting, and Match Enumeration -/
 
-/-- Summary of a valid DPOI match for diagnostic display in `dpo_matches`. -/
+/-- Allowed firing direction for an equational DPOI rule `L = R`. -/
+inductive RuleDir where
+  | both
+  | fwd
+  | bwd
+  deriving DecidableEq, Repr
+
+/-- Flip a `RuleDir` when searching backwards from `G₂`. -/
+def RuleDir.flip : RuleDir → RuleDir
+  | .both => .both
+  | .fwd => .bwd
+  | .bwd => .fwd
+
+/-- Simple insertion sort on `List ℕ` for canonical structural fingerprinting. -/
+def sortNats (xs : List ℕ) : List ℕ :=
+  let rec insert (x : ℕ) : List ℕ → List ℕ
+    | [] => [x]
+    | y :: ys => if x ≤ y then x :: y :: ys else y :: insert x ys
+  xs.foldl (fun acc x => insert x acc) []
+
+/-- Isomorphism-invariant structural fingerprint of `G : FlatOpenHyp`:
+`[inArity, outArity, numV, numEdges]` followed by sorted edge labels and sorted vertex
+`(inDeg, outDeg, bdryInDeg, bdryOutDeg)` codes. Two isomorphic graphs always have identical
+fingerprints, allowing `O(1)` rejection of non-isomorphic states before `findIso`. -/
+def graphFingerprint (G : FlatOpenHyp) : List ℕ :=
+  let lbls := sortNats (G.edges.map (·.label))
+  let inD := G.edges.foldl (fun a e => e.src.foldl (fun a' v =>
+    if h : v < a'.size then a'.set v (a'[v] + 1) else a') a) (Array.replicate G.numV 0)
+  let outD := G.edges.foldl (fun a e => e.tgt.foldl (fun a' v =>
+    if h : v < a'.size then a'.set v (a'[v] + 1) else a') a) (Array.replicate G.numV 0)
+  let bIn := G.inMap.foldl (fun a v =>
+    if h : v < a.size then a.set v (a[v] + 1) else a) (Array.replicate G.numV 0)
+  let bOut := G.outMap.foldl (fun a v =>
+    if h : v < a.size then a.set v (a[v] + 1) else a) (Array.replicate G.numV 0)
+  let vCodes := sortNats ((List.range G.numV).map fun v =>
+    (((inD.getD v 0) * 32 + outD.getD v 0) * 32 + bIn.getD v 0) * 32 + bOut.getD v 0)
+  [G.inArity, G.outArity, G.numV, G.edges.length] ++ lbls ++ vCodes
+
+/-- Priority tier for a DPOI rewrite step `L ⇒ R`:
+* `0`: edge-reducing (`|R| < |L|`)
+* `1`: edge-preserving with edges (`|L| = |R| > 0`)
+* `2`: edge-expanding with edges (`0 < |L| < |R|`)
+* `3`: pure-wire insertion (`|L| = 0 < |R|`) -/
+def moveTier (L R : FlatOpenHyp) : ℕ :=
+  if L.edges.isEmpty then
+    if R.edges.isEmpty then 1 else 3
+  else if R.edges.length < L.edges.length then 0
+  else if R.edges.length == L.edges.length then 1
+  else 2
+
+/-- Summary of a valid DPOI match for diagnostic display (`dpo_matches`) and search. -/
 structure FoundMatch where
   ruleIdx : ℕ
   rev : Bool
   step : FlatDPOIStepWitness
   isConvex : Bool
+  tier : ℕ := 1
   deriving Repr
 
-/-- Enumerate all valid DPOI matches of `rules` (in both orientations) on `G`. -/
-def findAllRuleMatches (sig : FlatSig) (rules : List (FlatOpenHyp × FlatOpenHyp))
-    (G : FlatOpenHyp) (maxPerRule : ℕ := 16) : List FoundMatch :=
-  let rec goRules (idx : ℕ) (rs : List (FlatOpenHyp × FlatOpenHyp))
+/-- Compute the set of vertices of `G` incident to at least one hyperedge. -/
+def incidentVertices (G : FlatOpenHyp) : Array Bool :=
+  G.edges.foldl (fun a e =>
+    (e.src ++ e.tgt).foldl (fun a' v =>
+      if h : v < a'.size then a'.set v true else a') a)
+    (Array.replicate G.numV false)
+
+/-- Enumerate valid DPOI matches of `rules` on `G` respecting per-rule orientations `dirs`.
+When `pruneWireInsert = true` and `G` has edges, pure-wire insertions (`|L.edges| = 0`) are
+restricted to vertices incident to at least one edge of `G` (preventing disconnected bubble
+spawning while preserving all critical-pair insertions). -/
+def findAllRuleMatchesDirected (sig : FlatSig) (rules : List (FlatOpenHyp × FlatOpenHyp))
+    (dirs : List RuleDir) (G : FlatOpenHyp) (maxPerRule : ℕ := 16)
+    (pruneWireInsert : Bool := false) : List FoundMatch :=
+  let incV := if pruneWireInsert && !G.edges.isEmpty then incidentVertices G else #[]
+  let rec goRules (idx : ℕ) (rs : List (FlatOpenHyp × FlatOpenHyp)) (ds : List RuleDir)
       (acc : List FoundMatch) : List FoundMatch :=
     match rs with
     | [] => acc.reverse
     | (L, R) :: rest =>
-      let tryDir (rev : Bool) (pat : FlatOpenHyp) (acc' : List FoundMatch) : List FoundMatch :=
+      let dir := ds.headD .both
+      let ds' := ds.tail
+      let tryDir (rev : Bool) (pat rhs : FlatOpenHyp) (acc' : List FoundMatch) :
+          List FoundMatch :=
+        let tier := moveTier pat rhs
         let ms := findMatches pat G maxPerRule
         ms.foldl (fun a m =>
-          match applyDPOIStep sig rules idx rev G m with
-          | none => a
-          | some step =>
-            let cvx := checkConvexMatch pat G m
-            { ruleIdx := idx, rev := rev, step := step, isConvex := cvx } :: a) acc'
-      let acc1 := tryDir false L acc
-      -- Skip reverse orientation if `L == R` syntactically.
-      let acc2 := if L == R then acc1 else tryDir true R acc1
-      goRules (idx + 1) rest acc2
-  goRules 0 rules []
+          let okWire :=
+            if pruneWireInsert && !G.edges.isEmpty && pat.edges.isEmpty && !rhs.edges.isEmpty then
+              m.vMap.all (fun v => incV.getD v false)
+            else true
+          if !okWire then a
+          else
+            match applyDPOIStep sig rules idx rev G m with
+            | none => a
+            | some step =>
+              let cvx := checkConvexMatch pat G m
+              { ruleIdx := idx, rev := rev, step := step,
+                isConvex := cvx, tier := tier } :: a) acc'
+      let acc1 :=
+        if dir == .both || dir == .fwd then tryDir false L R acc else acc
+      let acc2 :=
+        if (dir == .both || dir == .bwd) && !(dir == .both && L == R) then
+          tryDir true R L acc1
+        else acc1
+      goRules (idx + 1) rest ds' acc2
+  goRules 0 rules dirs []
 
-/-! ### Step Reversal, Iso Post-Composition, and Bidirectional BFS Search -/
+/-- Enumerate all valid DPOI matches of `rules` (in both orientations) on `G`. -/
+def findAllRuleMatches (sig : FlatSig) (rules : List (FlatOpenHyp × FlatOpenHyp))
+    (G : FlatOpenHyp) (maxPerRule : ℕ := 16) : List FoundMatch :=
+  findAllRuleMatchesDirected sig rules (rules.map fun _ => .both) G maxPerRule false
+
+/-! ### Step Reversal, Iso Post-Composition, and Tiered Bidirectional Search -/
 
 /-- Reverse a single DPOI step `prev ⇒ s.next` into `s.next ⇒ prev`. -/
 def reverseStep (prev : FlatOpenHyp) (s : FlatDPOIStepWitness) : FlatDPOIStepWitness :=
@@ -464,113 +546,159 @@ def gluePaths (_G₁ G₂ : FlatOpenHyp)
     some (initFwdRev.reverse ++ [lastFwd'] ++ bwdRev)
   | [], _ =>
     -- `M₁ = G₁`, `M₂` reached from `G₂` via `bwdSteps` (nonempty).
-    -- Post-compose the last step of `bwdSteps` with `w⁻¹ : M₂ ≅ G₁`, then reverse!
     match bwdSteps.reverse with
     | [] => none
     | lastBwd :: initBwdRev =>
       let bwdAdjusted := initBwdRev.reverse ++ [postCompStepIso lastBwd M₁ (invertIso w)]
       some (reversePath G₂ bwdAdjusted)
 
-/-- Check if `H` is isomorphic to any state already stored in `visited`. -/
-def findIsoInStates (H : FlatOpenHyp)
-    (states : Array (FlatOpenHyp × List FlatDPOIStepWitness)) :
-    Option (FlatOpenHyp × List FlatDPOIStepWitness × FlatIsoWitness) :=
-  states.findSome? fun (S, path) =>
-    match findIso H S with
-    | some w => some (S, path, w)
-    | none => none
+/-- A search state with cached structural fingerprint and cumulative priority cost. -/
+structure SearchState where
+  hyp : FlatOpenHyp
+  fp : List ℕ
+  path : List FlatDPOIStepWitness
+  cost : ℕ
 
-/-- Expand one BFS layer of `frontier`, skipping states isomorphic to `visited` or exceeding
-size bounds. -/
-def expandLayer (sig : FlatSig) (rules : List (FlatOpenHyp × FlatOpenHyp))
-    (frontier : Array (FlatOpenHyp × List FlatDPOIStepWitness))
-    (visited : Array (FlatOpenHyp × List FlatDPOIStepWitness))
-    (other : Array (FlatOpenHyp × List FlatDPOIStepWitness))
-    (maxEdges maxVerts maxVisited : ℕ) :
-    Sum (FlatOpenHyp × List FlatDPOIStepWitness × FlatOpenHyp × List FlatDPOIStepWitness ×
-         FlatIsoWitness)
-        (Array (FlatOpenHyp × List FlatDPOIStepWitness) ×
-         Array (FlatOpenHyp × List FlatDPOIStepWitness)) :=
-  let rec goF (idx : ℕ) (vis nextF : Array (FlatOpenHyp × List FlatDPOIStepWitness)) :
-      Sum (FlatOpenHyp × List FlatDPOIStepWitness × FlatOpenHyp × List FlatDPOIStepWitness ×
-           FlatIsoWitness)
-          (Array (FlatOpenHyp × List FlatDPOIStepWitness) ×
-           Array (FlatOpenHyp × List FlatDPOIStepWitness)) :=
-    if hi : idx < frontier.size then
-      if vis.size >= maxVisited then Sum.inr (vis, nextF)
-      else
-        let (G, path) := frontier[idx]
-        let foundMatches := findAllRuleMatches sig rules G 16
-        let rec goM (ms : List FoundMatch)
-            (v' n' : Array (FlatOpenHyp × List FlatDPOIStepWitness)) :
-            Sum (FlatOpenHyp × List FlatDPOIStepWitness × FlatOpenHyp ×
-                 List FlatDPOIStepWitness × FlatIsoWitness)
-                (Array (FlatOpenHyp × List FlatDPOIStepWitness) ×
-                 Array (FlatOpenHyp × List FlatDPOIStepWitness)) :=
-          match ms with
-          | [] => Sum.inr (v', n')
-          | fm :: rest =>
-            let H := fm.step.next
-            if H.edges.length > maxEdges || H.numV > maxVerts then
-              goM rest v' n'
-            else
-              let newPath := path ++ [fm.step]
-              -- Check if `H` meets the opposite frontier!
-              match findIsoInStates H other with
-              | some (S, oPath, w) => Sum.inl (H, newPath, S, oPath, w)
-              | none =>
-                if (findIsoInStates H v').isSome then
-                  goM rest v' n'
-                else
-                  let entry := (H, newPath)
-                  goM rest (v'.push entry) (n'.push entry)
-        match goM foundMatches vis nextF with
-        | Sum.inl hit => Sum.inl hit
-        | Sum.inr (vis', nextF') => goF (idx + 1) vis' nextF'
+/-- Check if `(H, fp)` is isomorphic to any state stored in `states`, using `fp` for fast
+rejection before running `findIso`. -/
+def findIsoInStates (H : FlatOpenHyp) (fp : List ℕ) (states : Array SearchState) :
+    Option (SearchState × FlatIsoWitness) :=
+  states.findSome? fun st =>
+    if st.fp != fp then none
     else
-      Sum.inr (vis, nextF)
-    termination_by frontier.size - idx
-  goF 0 visited #[]
+      match findIso H st.hyp with
+      | some w => some (st, w)
+      | none => none
 
-/-- **Bidirectional BFS DPOI rewrite search**: searches for a short DPOI chain `G₁ ⇒* G₂`
-using `rules` (in both orientations) and certifies the result with `checkDPOIChain`.
-Returns `Sum.inl w` if `G₁ ≅ G₂` in 0 steps, or `Sum.inr chain` for a verified `≥ 1`-step chain. -/
-def searchDPOIChain (sig : FlatSig) (rules : List (FlatOpenHyp × FlatOpenHyp))
-    (G₁ G₂ : FlatOpenHyp) (maxHalfDepth : ℕ := 3) (maxVisited : ℕ := 120) :
+/-- Pop the lowest-cost (tie-broken by fewest edges, then shortest path) state from an open
+array, returning `(best, remaining)`. -/
+def popBestState (openArr : Array SearchState) : Option (SearchState × Array SearchState) :=
+  if h0 : 0 < openArr.size then
+    let score (st : SearchState) : ℕ × ℕ × ℕ :=
+      (st.cost, st.hyp.edges.length, st.path.length)
+    let rec findBest (i bestIdx : ℕ) (bestScore : ℕ × ℕ × ℕ) : ℕ :=
+      if hi : i < openArr.size then
+        let sc := score openArr[i]
+        let better :=
+          sc.1 < bestScore.1 ||
+          (sc.1 == bestScore.1 && sc.2.1 < bestScore.2.1) ||
+          (sc.1 == bestScore.1 && sc.2.1 == bestScore.2.1 && sc.2.2 < bestScore.2.2)
+        if better then findBest (i + 1) i sc else findBest (i + 1) bestIdx bestScore
+      else bestIdx
+      termination_by openArr.size - i
+    let bi := findBest 1 0 (score openArr[0])
+    if hbi : bi < openArr.size then
+      let best := openArr[bi]
+      let rest := openArr.eraseIdx bi hbi
+      some (best, rest)
+    else none
+  else none
+
+/-- Priority increment for a single step of tier `t` (`0 → +1`, `1 → +2`, `2 → +4`, `3 → +7`). -/
+def tierCost : ℕ → ℕ
+  | 0 => 1
+  | 1 => 2
+  | 2 => 4
+  | _ => 7
+
+/-- Expand a single state `cur` against `rules`/`dirs`, updating `(visited, openArr)` and
+immediately returning a meeting pair if any successor is isomorphic to a state in `other`. -/
+def expandOneState (sig : FlatSig) (rules : List (FlatOpenHyp × FlatOpenHyp))
+    (dirs : List RuleDir) (cur : SearchState)
+    (visited openArr other : Array SearchState)
+    (maxEdges maxVerts maxVisited maxDepth : ℕ) :
+    Sum (SearchState × SearchState × FlatIsoWitness)
+        (Array SearchState × Array SearchState) :=
+  if cur.path.length >= maxDepth then Sum.inr (visited, openArr)
+  else
+    let foundMatches := findAllRuleMatchesDirected sig rules dirs cur.hyp 16 true
+    let rec go (ms : List FoundMatch) (vis op : Array SearchState) :
+        Sum (SearchState × SearchState × FlatIsoWitness)
+            (Array SearchState × Array SearchState) :=
+      match ms with
+      | [] => Sum.inr (vis, op)
+      | fm :: rest =>
+        if vis.size >= maxVisited then Sum.inr (vis, op)
+        else
+          let H := fm.step.next
+          if H.edges.length > maxEdges || H.numV > maxVerts then
+            go rest vis op
+          else
+            let fpH := graphFingerprint H
+            let newState : SearchState :=
+              { hyp := H
+                fp := fpH
+                path := cur.path ++ [fm.step]
+                cost := cur.cost + tierCost fm.tier }
+            match findIsoInStates H fpH other with
+            | some (oSt, w) => Sum.inl (newState, oSt, w)
+            | none =>
+              if (findIsoInStates H fpH vis).isSome then
+                go rest vis op
+              else
+                go rest (vis.push newState) (op.push newState)
+    go foundMatches visited openArr
+
+/-- **Tiered Bidirectional Best-First DPOI Search**: searches for a DPOI rewrite chain
+`G₁ ⇒* G₂` respecting per-rule orientations `dirs` (preferring shrinking and edge-matching moves
+over pure-wire insertions, using structural fingerprinting for fast iso-deduplication), and
+certifies the result via `checkDPOIChain`. -/
+def searchDPOIChainDirected (sig : FlatSig) (rules : List (FlatOpenHyp × FlatOpenHyp))
+    (dirs : List RuleDir) (G₁ G₂ : FlatOpenHyp)
+    (maxHalfDepth : ℕ := 5) (maxExpansions : ℕ := 180) (maxVisited : ℕ := 260) :
     Option (Sum FlatIsoWitness (List FlatDPOIStepWitness)) :=
   match findIso G₁ G₂ with
   | some w => some (Sum.inl w)
   | none =>
+    let bwdDirs := dirs.map RuleDir.flip
     let maxE := max G₁.edges.length G₂.edges.length + 6
     let maxV := max G₁.numV G₂.numV + 8
-    let fwd0 : Array (FlatOpenHyp × List FlatDPOIStepWitness) := #[(G₁, [])]
-    let bwd0 : Array (FlatOpenHyp × List FlatDPOIStepWitness) := #[(G₂, [])]
-    let rec loop (rem : ℕ)
-        (fwdVis fwdFront bwdVis bwdFront : Array (FlatOpenHyp × List FlatDPOIStepWitness)) :
+    let s1 : SearchState := { hyp := G₁, fp := graphFingerprint G₁, path := [], cost := 0 }
+    let s2 : SearchState := { hyp := G₂, fp := graphFingerprint G₂, path := [], cost := 0 }
+    let rec loop (rem : ℕ) (turnFwd : Bool)
+        (fwdVis fwdOpen bwdVis bwdOpen : Array SearchState) :
         Option (Sum FlatIsoWitness (List FlatDPOIStepWitness)) :=
       match rem with
       | 0 => none
       | rem' + 1 =>
-        if fwdFront.isEmpty && bwdFront.isEmpty then none
+        if fwdOpen.isEmpty && bwdOpen.isEmpty then none
         else
-          -- Expand forward layer first.
-          match expandLayer sig rules fwdFront fwdVis bwdVis maxE maxV maxVisited with
-          | Sum.inl (M₁, p₁, M₂, p₂, w) =>
-            match gluePaths G₁ G₂ p₁ p₂ M₁ M₂ w with
-            | some chain =>
-              if checkDPOIChain sig rules G₁ G₂ chain then some (Sum.inr chain) else none
+          let doFwd :=
+            if fwdOpen.isEmpty then false
+            else if bwdOpen.isEmpty then true
+            else turnFwd
+          if doFwd then
+            match popBestState fwdOpen with
             | none => none
-          | Sum.inr (fwdVis', fwdFront') =>
-            -- Expand backward layer next.
-            match expandLayer sig rules bwdFront bwdVis fwdVis' maxE maxV maxVisited with
-            | Sum.inl (M₂, p₂, M₁, p₁, w) =>
-              -- `w : M₂ ≅ M₁`, so `invertIso w : M₁ ≅ M₂`.
-              match gluePaths G₁ G₂ p₁ p₂ M₁ M₂ (invertIso w) with
-              | some chain =>
-                if checkDPOIChain sig rules G₁ G₂ chain then some (Sum.inr chain) else none
-              | none => none
-            | Sum.inr (bwdVis', bwdFront') =>
-              loop rem' fwdVis' fwdFront' bwdVis' bwdFront'
-    loop maxHalfDepth fwd0 fwd0 bwd0 bwd0
+            | some (cur, fwdOpen') =>
+              match expandOneState sig rules dirs cur fwdVis fwdOpen' bwdVis
+                  maxE maxV maxVisited maxHalfDepth with
+              | Sum.inl (st1, st2, w) =>
+                match gluePaths G₁ G₂ st1.path st2.path st1.hyp st2.hyp w with
+                | some chain =>
+                  if checkDPOIChain sig rules G₁ G₂ chain then some (Sum.inr chain) else none
+                | none => none
+              | Sum.inr (fwdVis', fwdOpen'') =>
+                loop rem' false fwdVis' fwdOpen'' bwdVis bwdOpen
+          else
+            match popBestState bwdOpen with
+            | none => none
+            | some (cur, bwdOpen') =>
+              match expandOneState sig rules bwdDirs cur bwdVis bwdOpen' fwdVis
+                  maxE maxV maxVisited maxHalfDepth with
+              | Sum.inl (st2, st1, w) =>
+                match gluePaths G₁ G₂ st1.path st2.path st1.hyp st2.hyp (invertIso w) with
+                | some chain =>
+                  if checkDPOIChain sig rules G₁ G₂ chain then some (Sum.inr chain) else none
+                | none => none
+              | Sum.inr (bwdVis', bwdOpen'') =>
+                loop rem' true fwdVis fwdOpen bwdVis' bwdOpen''
+    loop maxExpansions true #[s1] #[s1] #[s2] #[s2]
+
+/-- Backward-compatible bidirectional DPOI search with all rules bidirectional. -/
+def searchDPOIChain (sig : FlatSig) (rules : List (FlatOpenHyp × FlatOpenHyp))
+    (G₁ G₂ : FlatOpenHyp) (maxHalfDepth : ℕ := 5) (maxVisited : ℕ := 260) :
+    Option (Sum FlatIsoWitness (List FlatDPOIStepWitness)) :=
+  searchDPOIChainDirected sig rules (rules.map fun _ => .both) G₁ G₂ maxHalfDepth 180 maxVisited
 
 end CoherenceTheorems.DPOMatcher

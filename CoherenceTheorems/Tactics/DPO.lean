@@ -6,6 +6,8 @@ Authors: CoherenceTheorems contributors
 module
 
 public import CoherenceTheorems.Tactics.DPO.FlatHypergraph
+public import CoherenceTheorems.Tactics.DPO.DaggerBridge
 public import CoherenceTheorems.Tactics.DPO.Matcher
+public import CoherenceTheorems.Tactics.DPO.Extract
 public import CoherenceTheorems.Tactics.DPO.Reify
 public import CoherenceTheorems.Tactics.DPO.Tactic

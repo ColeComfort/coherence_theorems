@@ -218,4 +218,59 @@ theorem ihsp_g_wη_eq_cup_c (R : Type u) [CommRing R] :
     exact congrArg (IHSp.c R).map ((HAPROP.ringBialg R).scale_η (-1 : R))
   dpo_prove [IHSp.w5, hunit, hsc] using ihBlackFrob R
 
+/-! ### Section 5: Native `DaggerPROP`, Interactive `dpo_rw`, and Oriented / Priority Search -/
+
+/-- Native `D.dagger` pushing through `comp`, `tensor`, `μ ↔ δ`, and double-dagger cancellation
+with zero manual `dagger_simp`. -/
+theorem dpo_iso_native_dagger {D : DaggerPROP.{u}} (F : SpecialCommDaggerFrobInPROP D)
+    (f : D.Hom 1 1) (g : D.Hom 1 1) :
+    D.dagger (D.comp (D.tensor f (D.dagger g)) F.μ) =
+      D.comp F.δ (D.tensor (D.dagger f) g) := by
+  dpo_iso
+
+/-- Native `D.dagger` through cup/cap bending and braiding (`cup† = cap`, `braid† = braid`). -/
+theorem dpo_iso_dagger_cup_bend {D : DaggerPROP.{u}} (F : SpecialCommDaggerFrobInPROP D)
+    (f : D.Hom 1 1) :
+    D.dagger (D.comp F.toSpecialCommFrobInPROP.toSelfDualPROP.cup
+        (D.tensor (D.dagger f) (D.id 1))) =
+      D.comp (D.braid 1 1)
+        (D.comp (D.tensor (D.id 1) f) F.toSpecialCommFrobInPROP.toSelfDualPROP.cap) := by
+  dpo_iso
+
+/-- Native `D.dagger` inside `dpo_prove` with a daggered axiom. -/
+theorem dpo_prove_native_dagger {D : DaggerPROP.{u}} (F : SpecialCommDaggerFrobInPROP D)
+    (f g : D.Hom 1 1) (h : D.comp (D.dagger g) (D.dagger f) = D.id 1) :
+    D.dagger (D.comp (D.tensor (D.comp f g) (D.id 1)) F.μ) = F.δ := by
+  dpo_prove [h]
+
+/-- Interactive multi-step `dpo_rw` chaining two single-step DPOI rewrites (forward + forward)
+followed by `dpo_iso` (no search depth limit!). -/
+theorem dpo_rw_interactive_chain {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (f g k h : P.Hom 1 1)
+    (h1 : P.comp f g = k) (h2 : P.comp k h = P.id 1) :
+    P.comp (P.tensor (P.comp f (P.comp g h)) (P.id 1)) F.μ = F.μ := by
+  dpo_rw [h1]
+  dpo_rw [h2]
+  dpo_iso
+
+/-- Interactive backward `dpo_rw [← h]` followed by forward `dpo_rw [h2]` and `dpo_iso`. -/
+theorem dpo_rw_backward_step {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (a b c : P.Hom 1 1)
+    (h1 : P.comp a b = c) (h2 : P.comp b a = c) :
+    P.comp (P.braid 1 1) (P.tensor (P.comp a b) (P.id 1)) =
+      P.comp (P.tensor (P.id 1) (P.comp b a)) (P.braid 1 1) := by
+  dpo_rw [h1]
+  dpo_rw [← h2]
+  dpo_iso
+
+/-- Oriented `dpo_prove [→ h1, ← h2]` plus pure-wire `id 1` distractor rules, verifying tiered
+priority search and structural fingerprinting avoid search explosion. -/
+theorem dpo_prove_oriented_with_distractors {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (a b c d x y z w : P.Hom 1 1)
+    (h1 : P.comp a b = c) (h2 : P.comp c d = P.id 1)
+    (d1 : P.comp x y = P.id 1) (d2 : P.comp y z = P.id 1)
+    (d3 : P.comp z w = P.id 1) (d4 : P.comp w x = P.id 1) :
+    P.comp (P.tensor (P.comp a (P.comp b d)) (P.id 1)) F.μ = F.μ := by
+  dpo_prove [→ h1, → h2, d1, d2, d3, d4]
+
 end CoherenceTheorems.Tests.DPO

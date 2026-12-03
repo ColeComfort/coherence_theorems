@@ -7,6 +7,8 @@ module
 
 public meta import Lean
 public meta import CoherenceTheorems.Tactics.DPO.FlatHypergraph
+public meta import CoherenceTheorems.Tactics.DPO.DaggerBridge
+public meta import CoherenceTheorems.Tactics.DPO.Extract
 
 /-!
 # `MetaM` Reifier and Witness Quoting for BGKSZ DPOI Tactics
@@ -209,9 +211,11 @@ structure FrobInfo where
   fε : Expr
   fCup : Expr
   fCap : Expr
+  optDag : Option (Expr × Expr) := none
 
-/-- Build `FrobInfo` from a `SpecialCommFrobInPROP P` term `F`. -/
-def mkFrobInfo (u : Level) (P F : Expr) : MetaM FrobInfo := do
+/-- Build `FrobInfo` from a `SpecialCommFrobInPROP P` term `F` and optional dagger Frobenius. -/
+def mkFrobInfo (u : Level) (P F : Expr) (optDag : Option (Expr × Expr) := none) :
+    MetaM FrobInfo := do
   let fMon := mkApp2 (mkConst ``SpecialCommFrobInPROP.toCommMonInPROP [u]) P F
   let fComon := mkApp2 (mkConst ``SpecialCommFrobInPROP.toCommComonInPROP [u]) P F
   let fSelfDual := mkApp2 (mkConst ``SpecialCommFrobInPROP.toSelfDualPROP [u]) P F
@@ -221,60 +225,74 @@ def mkFrobInfo (u : Level) (P F : Expr) : MetaM FrobInfo := do
   let fε := mkApp2 (mkConst ``CommComonInPROP.ε [u]) P fComon
   let fCup := mkApp2 (mkConst ``SelfDualPROP.cup [u]) P fSelfDual
   let fCap := mkApp2 (mkConst ``SelfDualPROP.cap [u]) P fSelfDual
-  return { u, P, F, fMon, fComon, fSelfDual, fμ, fη, fδ, fε, fCup, fCap }
+  return { u, P, F, fMon, fComon, fSelfDual, fμ, fη, fδ, fε, fCup, fCap, optDag }
 
 /-- Try to coerce an expression `e` to a `SpecialCommFrobInPROP P` (accepting
-`SpecialCommFrobInPROP P`, `SpecialCommDaggerFrobInPROP D`, or `PhaseFrobInPROP G P`). -/
-def coerceToFrob? (u : Level) (P e : Expr) : MetaM (Option Expr) := do
+`SpecialCommFrobInPROP P`, `SpecialCommDaggerFrobInPROP D`, or `PhaseFrobInPROP G P`),
+returning `(F, optDag)`. -/
+def coerceToFrob? (u : Level) (P e : Expr) :
+    MetaM (Option (Expr × Option (Expr × Expr))) := do
   let ty ← try whnfR (← inferType e) catch _ => return none
   match ty.getAppFnArgs with
   | (``SpecialCommFrobInPROP, #[P']) =>
-    if ← isDefEq P P' then return some e else return none
+    if ← isDefEq P P' then return some (e, none) else return none
   | (``SpecialCommDaggerFrobInPROP, #[D]) =>
     let pD := mkApp (mkConst ``DaggerPROP.toPROP [u]) D
     if ← isDefEq P pD then
-      return some (mkApp2 (mkConst ``SpecialCommDaggerFrobInPROP.toSpecialCommFrobInPROP [u]) D e)
+      let f := mkApp2 (mkConst ``SpecialCommDaggerFrobInPROP.toSpecialCommFrobInPROP [u]) D e
+      return some (f, some (D, e))
     else return none
   | (``PhaseFrobInPROP, #[G, instAdd, P']) =>
     if ← isDefEq P P' then
-      return some (mkApp4 (mkConst ``PhaseFrobInPROP.toSpecialCommFrobInPROP [u]) G instAdd P e)
+      let f := mkApp4 (mkConst ``PhaseFrobInPROP.toSpecialCommFrobInPROP [u]) G instAdd P e
+      return some (f, none)
     else return none
   | _ => return none
 
 /-- Scan an expression `e` to discover a `SpecialCommFrobInPROP P`. -/
-partial def findFrobInExpr (u : Level) (P e : Expr) : MetaM (Option Expr) := do
+partial def findFrobInExpr (u : Level) (P e : Expr) :
+    MetaM (Option (Expr × Option (Expr × Expr))) := do
   let e := e.consumeMData
-  if let some f ← coerceToFrob? u P e then
-    return some f
+  if let some res ← coerceToFrob? u P e then
+    return some res
   match e with
   | .app f a =>
     if let some res ← findFrobInExpr u P f then return some res
     findFrobInExpr u P a
   | _ => return none
 
-/-- Search local context for a `SpecialCommFrobInPROP P` (or dagger/phase Frobenius). -/
-def findFrobInLocalCtx (u : Level) (P : Expr) : MetaM (Option Expr) := do
+/-- Search local context for a `SpecialCommFrobInPROP P` (preferring `SpecialCommDaggerFrobInPROP`
+when present so `D.dagger` is pushed natively). -/
+def findFrobInLocalCtx (u : Level) (P : Expr) :
+    MetaM (Option (Expr × Option (Expr × Expr))) := do
   let lctx ← getLCtx
+  let mut fallback : Option (Expr × Option (Expr × Expr)) := none
   for ldecl in lctx do
     if ldecl.isImplementationDetail then continue
-    if let some f ← coerceToFrob? u P ldecl.toExpr then
-      return some f
-  return none
+    if let some (f, optDag) ← coerceToFrob? u P ldecl.toExpr then
+      if optDag.isSome then return some (f, optDag)
+      if fallback.isNone then fallback := some (f, none)
+  return fallback
 
 /-- Discover `FrobInfo` from an optional explicit `using F` term, the goal expressions,
 the rule expressions, or the local context. -/
 def resolveFrobInfo (u : Level) (P : Expr) (optF : Option Expr) (exprs : List Expr) :
     MetaM FrobInfo := do
   if let some fRaw := optF then
-    if let some f ← coerceToFrob? u P fRaw then
-      return ← mkFrobInfo u P f
+    if let some (f, optDag) ← coerceToFrob? u P fRaw then
+      return ← mkFrobInfo u P f optDag
     throwError "dpo: term `{fRaw}` is not a `SpecialCommFrobInPROP` (or dagger/phase Frobenius) \
       for `{P}`"
   for e in exprs do
-    if let some f ← findFrobInExpr u P e then
-      return ← mkFrobInfo u P f
-  if let some f ← findFrobInLocalCtx u P then
-    return ← mkFrobInfo u P f
+    if let some (f, optDag) ← findFrobInExpr u P e then
+      if optDag.isSome then return ← mkFrobInfo u P f optDag
+  if let some (f, optDag) ← findFrobInLocalCtx u P then
+    if optDag.isSome then return ← mkFrobInfo u P f optDag
+  for e in exprs do
+    if let some (f, optDag) ← findFrobInExpr u P e then
+      return ← mkFrobInfo u P f optDag
+  if let some (f, optDag) ← findFrobInLocalCtx u P then
+    return ← mkFrobInfo u P f optDag
   throwError "dpo: could not find a `SpecialCommFrobInPROP` for `{P}`; \
     pass one explicitly with `using F`"
 
@@ -320,6 +338,15 @@ def internGen (gens : Array GenEntry) (m n : ℕ) (e : Expr) :
   let idx := gens.size
   return (idx, gens.push { m, n, expr := e, ppName := fmt.pretty })
 
+/-- Unwrap `D.dagger inner` (raw `DaggerPROP`) or `f†` (`DaggerCategory` on `D.toPROP.Obj`). -/
+def unwrapDagger? (e : Expr) : Option Expr :=
+  match e.consumeMData.getAppFnArgs with
+  | (``DaggerPROP.dagger, #[_, _, _, inner]) => some inner
+  | (``DaggerCategory.dagger, #[_, _, _, _, _, inner]) => some inner
+  | _ => none
+
+mutual
+
 /-- Pass 1: Traverse `e` and collect all non-Frobenius / non-SMC leaf generators into `gens`. -/
 partial def collectGens (frob : FrobInfo) (e : Expr) (gens : Array GenEntry)
     (depth : Nat := 128) : MetaM (Array GenEntry) := do
@@ -331,6 +358,10 @@ partial def collectGens (frob : FrobInfo) (e : Expr) (gens : Array GenEntry)
     return ← collectGens frob (body.instantiate1 val) gens (depth - 1)
   if e.isHeadBetaTarget then
     return ← collectGens frob e.headBeta gens (depth - 1)
+  -- Native `D.dagger` pushing when a `SpecialCommDaggerFrobInPROP D` is active.
+  if let some (D, _) := frob.optDag then
+    if let some inner := unwrapDagger? e then
+      return ← collectGensDagger frob D inner e gens (depth - 1)
   -- Structural Iso projections (`braiding`, `associator`, `leftUnitor`, `rightUnitor`).
   match e.getAppFnArgs with
   | (``CategoryTheory.Iso.hom, #[_, _, _, _, iso])
@@ -380,6 +411,52 @@ partial def collectGens (frob : FrobInfo) (e : Expr) (gens : Array GenEntry)
     return gens
   let (_, gens') ← internGen gens m n e
   return gens'
+
+/-- Pass 1 (dagger mode): Collect leaf generators inside `D.dagger inner`. -/
+partial def collectGensDagger (frob : FrobInfo) (D inner origDag : Expr)
+    (gens : Array GenEntry) (depth : Nat := 128) : MetaM (Array GenEntry) := do
+  if depth == 0 then
+    throwError "dpo: reification depth exceeded while scanning `{origDag}`"
+  let inner ← instantiateMVars inner
+  let inner := inner.consumeMData
+  if let .letE _ _ val body _ := inner then
+    return ← collectGensDagger frob D (body.instantiate1 val) origDag gens (depth - 1)
+  if inner.isHeadBetaTarget then
+    return ← collectGensDagger frob D inner.headBeta origDag gens (depth - 1)
+  if let some inner2 := unwrapDagger? inner then
+    return ← collectGens frob inner2 gens (depth - 1)
+  match inner.getAppFnArgs with
+  | (``PROP.id, #[_, _])
+  | (``CategoryStruct.id, #[_, _, _])
+  | (``PROP.braid, #[_, _, _]) => return gens
+  | (``PROP.comp, #[_, _, _, _, f, g])
+  | (``CategoryStruct.comp, #[_, _, _, _, _, f, g]) =>
+    let df ← mkAppM ``DaggerPROP.dagger #[D, f]
+    let dg ← mkAppM ``DaggerPROP.dagger #[D, g]
+    let gens ← collectGensDagger frob D g dg gens (depth - 1)
+    return ← collectGensDagger frob D f df gens (depth - 1)
+  | (``PROP.tensor, #[_, _, _, _, _, f, g])
+  | (``MonoidalCategoryStruct.tensorHom, #[_, _, _, _, _, _, _, f, g]) =>
+    let df ← mkAppM ``DaggerPROP.dagger #[D, f]
+    let dg ← mkAppM ``DaggerPROP.dagger #[D, g]
+    let gens ← collectGensDagger frob D f df gens (depth - 1)
+    return ← collectGensDagger frob D g dg gens (depth - 1)
+  | (``CoherenceTheorems.homCast, #[_, _, _, _, _, _, _, f]) =>
+    let df ← mkAppM ``DaggerPROP.dagger #[D, f]
+    return ← collectGensDagger frob D f df gens (depth - 1)
+  | _ => pure ()
+  let ty ← inferType inner
+  let (_, _, mE, nE) ← extractPROPAndEndpoints ty
+  let some m ← evalNatExpr mE |
+    throwError "dpo: non-concrete input arity `{mE}` on `{inner}`"
+  let some n ← evalNatExpr nE |
+    throwError "dpo: non-concrete output arity `{nE}` on `{inner}`"
+  if (← matchFrobConst? frob inner m n).isSome then
+    return gens
+  let (_, gens') ← internGen gens n m origDag
+  return gens'
+
+end
 
 /-- Build the `GenEnv P sig` expression from collected `GenEntry` values. -/
 def buildGenEnvExpr (u : Level) (P : Expr) (gens : Array GenEntry) : Expr :=
@@ -441,6 +518,8 @@ def lookupGenIdx (ctx : DPOCtx) (m n : ℕ) (e : Expr) : MetaM Nat := do
         return i
   throwError "dpo: internal error — generator `{e}` not found in Pass-1 signature"
 
+mutual
+
 /-- Pass 2: Reify `e` against fixed `ctx`, returning `ast : HypExpr ctx.sigExpr m n`,
 proof `pf : e = ast.denote ctx.frob.F ctx.envFnExpr`, and meta-level `hyp : FlatOpenHyp`. -/
 partial def reifyExpr (ctx : DPOCtx) (e : Expr) (depth : Nat := 128) :
@@ -453,6 +532,10 @@ partial def reifyExpr (ctx : DPOCtx) (e : Expr) (depth : Nat := 128) :
     return ← reifyExpr ctx (body.instantiate1 val) (depth - 1)
   if e.isHeadBetaTarget then
     return ← reifyExpr ctx e.headBeta (depth - 1)
+  -- Native `D.dagger` pushing when a `SpecialCommDaggerFrobInPROP D` is active.
+  if let some (D, dagF) := ctx.frob.optDag then
+    if let some inner := unwrapDagger? e then
+      return ← reifyDaggerExpr ctx D dagF inner e (depth - 1)
   let u := ctx.frob.u
   let P := ctx.frob.P
   let F := ctx.frob.F
@@ -693,6 +776,172 @@ partial def reifyExpr (ctx : DPOCtx) (e : Expr) (depth : Nat := 128) :
   let pf ← mkEqRefl e
   return { m, n, mExpr := mkNatLit m, nExpr := mkNatLit n,
            ast, pf, hyp := FlatOpenHyp.genHyp ctx.sig idx }
+
+/-- Pass 2 (dagger mode): Reify `D.dagger inner` natively via `DaggerBridge` combinators. -/
+partial def reifyDaggerExpr (ctx : DPOCtx) (D dagF inner origDag : Expr)
+    (depth : Nat := 128) : MetaM ReifyResult := do
+  if depth == 0 then
+    throwError "dpo: reification depth exceeded on `{origDag}`"
+  let inner ← instantiateMVars inner
+  let inner := inner.consumeMData
+  if let .letE _ _ val body _ := inner then
+    return ← reifyDaggerExpr ctx D dagF (body.instantiate1 val) origDag (depth - 1)
+  if inner.isHeadBetaTarget then
+    return ← reifyDaggerExpr ctx D dagF inner.headBeta origDag (depth - 1)
+  let u := ctx.frob.u
+  let sigE := ctx.sigExpr
+  let envFn := ctx.envFnExpr
+  let getNat (x : Expr) : MetaM Nat := do
+    match ← evalNatExpr x with
+    | some k => return k
+    | none => throwError "dpo: expected concrete `ℕ` arity, got `{x}`"
+  if let some inner2 := unwrapDagger? inner then
+    let r ← reifyExpr ctx inner2 (depth - 1)
+    let pf ← mkAppOptM ``HypExpr.dagger_dagger_congr
+      #[some D, some dagF, some sigE, some envFn,
+        some r.mExpr, some r.nExpr, some inner2, some r.ast, some r.pf]
+    return { r with pf }
+  match inner.getAppFnArgs with
+  | (``PROP.id, #[_, nE]) =>
+    let n ← getNat nE
+    let ast := mkApp2 (mkConst ``HypExpr.id) sigE (mkNatLit n)
+    let pf := mkApp5 (mkConst ``HypExpr.dagger_id_eq_denote [u]) D dagF sigE envFn (mkNatLit n)
+    return { m := n, n := n, mExpr := mkNatLit n, nExpr := mkNatLit n,
+             ast, pf, hyp := FlatOpenHyp.idHyp n }
+  | (``CategoryStruct.id, #[_, _, X]) =>
+    let mx ← objValExpr X; let n ← getNat mx
+    let ast := mkApp2 (mkConst ``HypExpr.id) sigE (mkNatLit n)
+    let pf := mkApp5 (mkConst ``HypExpr.dagger_id_eq_denote [u]) D dagF sigE envFn (mkNatLit n)
+    return { m := n, n := n, mExpr := mkNatLit n, nExpr := mkNatLit n,
+             ast, pf, hyp := FlatOpenHyp.idHyp n }
+  | (``PROP.braid, #[_, mE, nE]) =>
+    let m ← getNat mE; let n ← getNat nE
+    let ast := mkApp3 (mkConst ``HypExpr.braid) sigE (mkNatLit n) (mkNatLit m)
+    let pf := mkApp6 (mkConst ``HypExpr.dagger_braid_eq_denote [u])
+      D dagF sigE envFn (mkNatLit m) (mkNatLit n)
+    return { m := n + m, n := m + n, mExpr := mkNatLit (n + m), nExpr := mkNatLit (m + n),
+             ast, pf, hyp := FlatOpenHyp.braidHyp n m }
+  | (``PROP.comp, #[_, _, _, _, f, g])
+  | (``CategoryStruct.comp, #[_, _, _, _, _, f, g]) =>
+    let df ← mkAppM ``DaggerPROP.dagger #[D, f]
+    let dg ← mkAppM ``DaggerPROP.dagger #[D, g]
+    let rf ← reifyDaggerExpr ctx D dagF f df (depth - 1)
+    let rg ← reifyDaggerExpr ctx D dagF g dg (depth - 1)
+    let ast := mkApp6 (mkConst ``HypExpr.comp) sigE rg.mExpr rg.nExpr rf.nExpr rg.ast rf.ast
+    let pf ← mkAppOptM ``HypExpr.dagger_comp_congr
+      #[some D, some dagF, some sigE, some envFn,
+        some rf.nExpr, some rf.mExpr, some rg.mExpr,
+        some f, some g, some rf.ast, some rg.ast, some rf.pf, some rg.pf]
+    return { m := rg.m, n := rf.n, mExpr := rg.mExpr, nExpr := rf.nExpr,
+             ast, pf, hyp := FlatOpenHyp.compHyp rg.hyp rf.hyp }
+  | (``PROP.tensor, #[_, _, _, _, _, f, g])
+  | (``MonoidalCategoryStruct.tensorHom, #[_, _, _, _, _, _, _, f, g]) =>
+    let df ← mkAppM ``DaggerPROP.dagger #[D, f]
+    let dg ← mkAppM ``DaggerPROP.dagger #[D, g]
+    let rf ← reifyDaggerExpr ctx D dagF f df (depth - 1)
+    let rg ← reifyDaggerExpr ctx D dagF g dg (depth - 1)
+    let mOut ← mkAppM ``HAdd.hAdd #[rf.mExpr, rg.mExpr]
+    let nOut ← mkAppM ``HAdd.hAdd #[rf.nExpr, rg.nExpr]
+    let ast := mkApp7 (mkConst ``HypExpr.tensor) sigE
+      rf.mExpr rf.nExpr rg.mExpr rg.nExpr rf.ast rg.ast
+    let pf ← mkAppOptM ``HypExpr.dagger_tensor_congr
+      #[some D, some dagF, some sigE, some envFn,
+        some rf.nExpr, some rf.mExpr, some rg.nExpr, some rg.mExpr,
+        some f, some g, some rf.ast, some rg.ast, some rf.pf, some rg.pf]
+    return { m := rf.m + rg.m, n := rf.n + rg.n, mExpr := mOut, nExpr := nOut,
+             ast, pf, hyp := FlatOpenHyp.tensorHyp rf.hyp rg.hyp }
+  | (``CoherenceTheorems.homCast, #[_, m₁, m₂, n₁, n₂, hm, hn, f]) =>
+    let df ← mkAppM ``DaggerPROP.dagger #[D, f]
+    let rf ← reifyDaggerExpr ctx D dagF f df (depth - 1)
+    let m2 ← getNat m₂; let n2 ← getNat n₂
+    let ast := mkApp8 (mkConst ``HypExpr.cast) sigE n₁ n₂ m₁ m₂ hn hm rf.ast
+    let pf ← mkAppOptM ``HypExpr.dagger_cast_congr
+      #[some D, some dagF, some sigE, some envFn,
+        some m₁, some m₂, some n₁, some n₂, some hm, some hn,
+        some f, some rf.ast, some rf.pf]
+    return { m := n2, n := m2, mExpr := n₂, nExpr := m₂, ast, pf, hyp := rf.hyp }
+  | _ => pure ()
+  let ty ← inferType inner
+  let (_, _, mE, nE) ← extractPROPAndEndpoints ty
+  let m ← getNat mE; let n ← getNat nE
+  if let some frobName ← matchFrobConst? ctx.frob inner m n then
+    let (dualName, pfName, hyp) :=
+      if frobName == ``HypExpr.μ then
+        (``HypExpr.δ, ``HypExpr.dagger_μ_eq_denote, FlatOpenHyp.frobComulHyp)
+      else if frobName == ``HypExpr.η then
+        (``HypExpr.ε, ``HypExpr.dagger_η_eq_denote, FlatOpenHyp.frobCounitHyp)
+      else if frobName == ``HypExpr.δ then
+        (``HypExpr.μ, ``HypExpr.dagger_δ_eq_denote, FlatOpenHyp.frobMulHyp)
+      else if frobName == ``HypExpr.ε then
+        (``HypExpr.η, ``HypExpr.dagger_ε_eq_denote, FlatOpenHyp.frobUnitHyp)
+      else if frobName == ``HypExpr.cup then
+        (``HypExpr.cap, ``HypExpr.dagger_cup_eq_denote, FlatOpenHyp.capHyp)
+      else
+        (``HypExpr.cup, ``HypExpr.dagger_cap_eq_denote, FlatOpenHyp.cupHyp)
+    let ast := mkApp (mkConst dualName) sigE
+    let pf := mkApp4 (mkConst pfName [u]) D dagF sigE envFn
+    return { m := n, n := m, mExpr := mkNatLit n, nExpr := mkNatLit m, ast, pf, hyp }
+  let idx ← lookupGenIdx ctx n m origDag
+  let finIdx ← mkFinLit idx ctx.sig.length
+  let ast := mkApp2 (mkConst ``HypExpr.gen) sigE finIdx
+  let pf ← mkEqRefl origDag
+  return { m := n, n := m, mExpr := mkNatLit n, nExpr := mkNatLit m,
+           ast, pf, hyp := FlatOpenHyp.genHyp ctx.sig idx }
+
+end
+
+/-! ### Quoting Extracted `HypExpr` to Both Kernel AST and Clean PROP Term -/
+
+/-- Quote a meta-level `HypExpr ctx.sig m n` into `(astExpr, propExpr)` where `propExpr` is
+a clean PROP expression (`P.comp`, `P.tensor`, `P.braid`, `F.μ`, generator leaves)
+definitionally equal (`rfl`) to `astExpr.denote ctx.frob.F ctx.envFnExpr`. -/
+def quoteHypExprAndDenote (ctx : DPOCtx) :
+    {m n : ℕ} → HypExpr ctx.sig m n → MetaM (Expr × Expr)
+  | _, _, .id n => do
+    let nE := mkNatLit n
+    return (mkApp2 (mkConst ``HypExpr.id) ctx.sigExpr nE,
+            mkApp2 (mkConst ``PROP.id [ctx.frob.u]) ctx.frob.P nE)
+  | _, _, .comp (m := m) (k := k) (n := n) f g => do
+    let (af, pf) ← quoteHypExprAndDenote ctx f
+    let (ag, pg) ← quoteHypExprAndDenote ctx g
+    let mE := mkNatLit m; let kE := mkNatLit k; let nE := mkNatLit n
+    return (mkApp6 (mkConst ``HypExpr.comp) ctx.sigExpr mE kE nE af ag,
+            mkApp6 (mkConst ``PROP.comp [ctx.frob.u]) ctx.frob.P mE kE nE pf pg)
+  | _, _, .tensor (m₁ := m₁) (n₁ := n₁) (m₂ := m₂) (n₂ := n₂) f g => do
+    let (af, pf) ← quoteHypExprAndDenote ctx f
+    let (ag, pg) ← quoteHypExprAndDenote ctx g
+    let m₁E := mkNatLit m₁; let n₁E := mkNatLit n₁
+    let m₂E := mkNatLit m₂; let n₂E := mkNatLit n₂
+    return (mkApp7 (mkConst ``HypExpr.tensor) ctx.sigExpr m₁E n₁E m₂E n₂E af ag,
+            mkApp7 (mkConst ``PROP.tensor [ctx.frob.u]) ctx.frob.P m₁E n₁E m₂E n₂E pf pg)
+  | _, _, .braid m n => do
+    let mE := mkNatLit m; let nE := mkNatLit n
+    return (mkApp3 (mkConst ``HypExpr.braid) ctx.sigExpr mE nE,
+            mkApp3 (mkConst ``PROP.braid [ctx.frob.u]) ctx.frob.P mE nE)
+  | _, _, .cast (m₁ := m₁) (m₂ := m₂) (n₁ := n₁) (n₂ := n₂) _ _ f => do
+    let (af, pf) ← quoteHypExprAndDenote ctx f
+    let hmE ← mkEqRefl (mkNatLit m₁)
+    let hnE ← mkEqRefl (mkNatLit n₁)
+    return (mkApp8 (mkConst ``HypExpr.cast) ctx.sigExpr
+              (mkNatLit m₁) (mkNatLit m₂) (mkNatLit n₁) (mkNatLit n₂) hmE hnE af,
+            pf)
+  | _, _, .μ => return (mkApp (mkConst ``HypExpr.μ) ctx.sigExpr, ctx.frob.fμ)
+  | _, _, .η => return (mkApp (mkConst ``HypExpr.η) ctx.sigExpr, ctx.frob.fη)
+  | _, _, .δ => return (mkApp (mkConst ``HypExpr.δ) ctx.sigExpr, ctx.frob.fδ)
+  | _, _, .ε => return (mkApp (mkConst ``HypExpr.ε) ctx.sigExpr, ctx.frob.fε)
+  | _, _, .cup => return (mkApp (mkConst ``HypExpr.cup) ctx.sigExpr, ctx.frob.fCup)
+  | _, _, .cap => return (mkApp (mkConst ``HypExpr.cap) ctx.sigExpr, ctx.frob.fCap)
+  | _, _, .spider m n => do
+    let mE := mkNatLit m; let nE := mkNatLit n
+    return (mkApp3 (mkConst ``HypExpr.spider) ctx.sigExpr mE nE,
+            mkApp4 (mkConst ``SpecialCommFrobInPROP.spider [ctx.frob.u])
+              ctx.frob.P ctx.frob.F mE nE)
+  | _, _, .gen idx => do
+    let finIdx ← mkFinLit idx.val ctx.sig.length
+    let propE :=
+      if h : idx.val < ctx.gens.size then ctx.gens[idx.val].expr
+      else mkApp ctx.envFnExpr finIdx
+    return (mkApp2 (mkConst ``HypExpr.gen) ctx.sigExpr finIdx, propE)
 
 /-! ### Rule Elaboration and Reification -/
 
