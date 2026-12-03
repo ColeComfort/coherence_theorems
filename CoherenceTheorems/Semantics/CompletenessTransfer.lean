@@ -7,6 +7,7 @@ module
 
 public import CoherenceTheorems.Basic.PROP
 public import CoherenceTheorems.Basic.PresentedPROP
+public import CoherenceTheorems.Basic.PROPCombinators
 public import CoherenceTheorems.Coherence.ComposingPROPs
 public import CoherenceTheorems.Coherence.Scalable
 
@@ -20,10 +21,14 @@ presented graphical calculi:
   faithfulness, and semantic completeness for `PROPFunctor`, together with bridges to
   Mathlib's `Functor.Full` and `Functor.Faithful` on `F.toFunctor`.
 * `PROPEquiv P Q` — strict isomorphisms of PROPs (`toFun`, `invFun`, `left_inv`, `right_inv`).
-* **Transfer along faithful functors**: if `G : PROPFunctor S T` is faithful, then
-  `(F.comp G).IsComplete ↔ F.IsComplete`.
-* **Transfer along `PROPEquiv`**: completeness is invariant under pre- and post-composition
-  with PROP isomorphisms.
+* **Transfer along faithful functors and 2-out-of-3 lemmas**: composition and cancellation
+  criteria for `IsComplete` and `IsFull`.
+* **Transfer along `PROPEquiv`**: completeness and fullness are invariant under pre- and
+  post-composition with PROP isomorphisms.
+* **Translation and Retract Transfer** (`isComplete_of_faithful_translation`,
+  `isComplete_of_retract_translation`, `isComplete_of_translation`,
+  `isFull_of_section_translation`): the Jeandel–Perdrix–Vilmart completeness-by-translation
+  pattern between graphical calculi.
 * **Normal-Form Completeness Criterion** (`completeness_of_normalForm`): to prove that a
   semantic functor `sem : PROPFunctor P S` is complete, it suffices to exhibit a family of
   normal forms `NF m n`, a reification `reify : NF m n → P.Hom m n`, and a normalization
@@ -38,6 +43,10 @@ presented graphical calculi:
 * **`Scalable`-Conservative Completeness Transfer** (`Scalable.mapFunctor`,
   `PROPFunctor.isComplete_iff_scalable_faithful`, `PROPFunctor.isFull_iff_scalable_full`):
   completeness and fullness of `F : PROPFunctor P S` transfer equivalently to `ScalableObj P`.
+* **`QuotPROP` and `CoprodPROP` Completeness Characterizations** (`QuotPROP.isComplete_lift_iff`,
+  `DaggerQuotPROP.isComplete_lift_iff`, `CoprodPROP.isComplete_elim_iff`,
+  `CoprodPROP.isComplete_quot_elim_iff`): exact completeness criteria for quotient and coproduct
+  PROPs and dagger PROPs.
 -/
 
 @[expose] public section
@@ -634,5 +643,322 @@ theorem isComplete_iff_sumFunctor_comp_faithful {P : PROP.{u₁}} {S : PROP.{u�
     exact ⟨fun hfg => hFaith.map_injective hfg⟩
 
 end PROPFunctor
+
+/-! ### 2-out-of-3 Composition Lemmas for Completeness and Fullness -/
+
+namespace PROPFunctor
+
+/-- Composition of complete (faithful) PROP functors is complete. -/
+theorem isComplete_comp {P : PROP.{u₁}} {Q : PROP.{u₂}} {R : PROP.{u₃}}
+    {F : PROPFunctor P Q} {G : PROPFunctor Q R}
+    (hF : F.IsComplete) (hG : G.IsComplete) :
+    (F.comp G).IsComplete :=
+  hF.comp_of_faithful hG.isFaithful
+
+/-- Left cancellation for completeness: if `F.comp G` is complete, then `F` is complete. -/
+theorem isComplete_of_comp_left {P : PROP.{u₁}} {Q : PROP.{u₂}} {R : PROP.{u₃}}
+    {F : PROPFunctor P Q} {G : PROPFunctor Q R}
+    (hFG : (F.comp G).IsComplete) :
+    F.IsComplete :=
+  hFG.of_comp
+
+/-- Right cancellation for completeness under fullness: if `F` is full (surjective on hom-sets)
+and `F.comp G` is complete, then `G` is complete. -/
+theorem isComplete_of_full_comp {P : PROP.{u₁}} {Q : PROP.{u₂}} {R : PROP.{u₃}}
+    {F : PROPFunctor P Q} {G : PROPFunctor Q R}
+    (hF : F.IsFull) (hFG : (F.comp G).IsComplete) :
+    G.IsComplete := by
+  intro m n g₁ g₂ hEq
+  obtain ⟨f₁, rfl⟩ := hF g₁
+  obtain ⟨f₂, rfl⟩ := hF g₂
+  exact congrArg F.map (hFG f₁ f₂ hEq)
+
+/-- Right cancellation for fullness: if `F.comp G` is full, then `G` is full. -/
+theorem isFull_of_comp_right {P : PROP.{u₁}} {Q : PROP.{u₂}} {R : PROP.{u₃}}
+    {F : PROPFunctor P Q} {G : PROPFunctor Q R}
+    (hFG : (F.comp G).IsFull) :
+    G.IsFull := by
+  intro m n r
+  obtain ⟨f, hf⟩ := hFG r
+  exact ⟨F.map f, hf⟩
+
+/-- Left cancellation for fullness under faithfulness: if `G` is faithful and `F.comp G` is full,
+then `F` is full. -/
+theorem isFull_of_faithful_comp {P : PROP.{u₁}} {Q : PROP.{u₂}} {R : PROP.{u₃}}
+    {F : PROPFunctor P Q} {G : PROPFunctor Q R}
+    (hG : G.IsFaithful) (hFG : (F.comp G).IsFull) :
+    F.IsFull := by
+  intro m n q
+  obtain ⟨f, hf⟩ := hFG (G.map q)
+  exact ⟨f, hG hf⟩
+
+/-- If `F` is both full and faithful, then `F.comp G` is complete iff `G` is complete. -/
+theorem isComplete_comp_iff_of_full_faithful {P : PROP.{u₁}} {Q : PROP.{u₂}} {R : PROP.{u₃}}
+    {F : PROPFunctor P Q} (G : PROPFunctor Q R)
+    (hFull : F.IsFull) (hFaith : F.IsFaithful) :
+    (F.comp G).IsComplete ↔ G.IsComplete :=
+  ⟨isComplete_of_full_comp hFull, fun hG => isComplete_comp hFaith.isComplete hG⟩
+
+end PROPFunctor
+
+/-! ### Translation and Retract Completeness Transfer -/
+
+/-- **Faithful Translation Completeness Transfer**: if `T : P ⟶ Q` is faithful, commutes with the
+semantics (`I_P = I_Q ∘ T`), and `I_Q` is complete, then `I_P` is complete. -/
+theorem isComplete_of_faithful_translation {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    (T : PROPFunctor P Q) (I_P : PROPFunctor P S) (I_Q : PROPFunctor Q S)
+    (hT : T.IsFaithful)
+    (hsem : ∀ {m n : ℕ} (f : P.Hom m n), I_P.map f = I_Q.map (T.map f))
+    (hQ : I_Q.IsComplete) :
+    I_P.IsComplete := by
+  intro m n f g hfg
+  rw [hsem, hsem] at hfg
+  exact hT (hQ (T.map f) (T.map g) hfg)
+
+/-- **Retract Translation Completeness Transfer**: if `T : P ⟶ Q` has a left inverse `U : Q ⟶ P`
+(`U ∘ T = id`), commutes with semantics (`I_P = I_Q ∘ T`), and `I_Q` is complete, then `I_P` is
+complete. -/
+theorem isComplete_of_retract_translation {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    (T : PROPFunctor P Q) (U : PROPFunctor Q P)
+    (I_P : PROPFunctor P S) (I_Q : PROPFunctor Q S)
+    (hUT : ∀ {m n : ℕ} (f : P.Hom m n), U.map (T.map f) = f)
+    (hsem : ∀ {m n : ℕ} (f : P.Hom m n), I_P.map f = I_Q.map (T.map f))
+    (hQ : I_Q.IsComplete) :
+    I_P.IsComplete := by
+  refine isComplete_of_faithful_translation T I_P I_Q ?_ hsem hQ
+  intro m n f g hfg
+  rw [← hUT f, ← hUT g, hfg]
+
+/-- **Completeness by Translation** (Jeandel–Perdrix–Vilmart pattern): alias for
+`isComplete_of_retract_translation`. -/
+theorem isComplete_of_translation {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    (T : PROPFunctor P Q) (U : PROPFunctor Q P)
+    (I_P : PROPFunctor P S) (I_Q : PROPFunctor Q S)
+    (hUT : ∀ {m n : ℕ} (f : P.Hom m n), U.map (T.map f) = f)
+    (hsem : ∀ {m n : ℕ} (f : P.Hom m n), I_P.map f = I_Q.map (T.map f))
+    (hQ : I_Q.IsComplete) :
+    I_P.IsComplete :=
+  isComplete_of_retract_translation T U I_P I_Q hUT hsem hQ
+
+/-- **Full Translation Fullness Transfer**: if `T : P ⟶ Q` is full, commutes with semantics
+(`I_P = I_Q ∘ T`), and `I_Q` is full, then `I_P` is full. -/
+theorem isFull_of_full_translation {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    (T : PROPFunctor P Q) (I_P : PROPFunctor P S) (I_Q : PROPFunctor Q S)
+    (hT : T.IsFull)
+    (hsem : ∀ {m n : ℕ} (f : P.Hom m n), I_P.map f = I_Q.map (T.map f))
+    (hQ : I_Q.IsFull) :
+    I_P.IsFull := by
+  intro m n s
+  obtain ⟨g, hg⟩ := hQ s
+  obtain ⟨f, hf⟩ := hT g
+  refine ⟨f, ?_⟩
+  rw [hsem, hf, hg]
+
+/-- **Section Translation Fullness Transfer**: if `T : P ⟶ Q` has a right inverse `U : Q ⟶ P`
+(`T ∘ U = id`), commutes with semantics (`I_P = I_Q ∘ T`), and `I_Q` is full, then `I_P` is
+full. -/
+theorem isFull_of_section_translation {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    (T : PROPFunctor P Q) (U : PROPFunctor Q P)
+    (I_P : PROPFunctor P S) (I_Q : PROPFunctor Q S)
+    (hTU : ∀ {m n : ℕ} (g : Q.Hom m n), T.map (U.map g) = g)
+    (hsem : ∀ {m n : ℕ} (f : P.Hom m n), I_P.map f = I_Q.map (T.map f))
+    (hQ : I_Q.IsFull) :
+    I_P.IsFull :=
+  isFull_of_full_translation T I_P I_Q (fun g => ⟨U.map g, hTU g⟩) hsem hQ
+
+/-! ### `PROPEquiv` Transfer Aliases and Fullness Transfer -/
+
+namespace PROPEquiv
+
+/-- Transfer completeness across a `PROPEquiv` on the left (source PROP). -/
+theorem isComplete_iff_left {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    (e : PROPEquiv P Q) (F : PROPFunctor Q S) :
+    (e.toFun.comp F).IsComplete ↔ F.IsComplete :=
+  e.isComplete_comp_iff F
+
+/-- Transfer completeness across a `PROPEquiv` on the right (target semantic PROP). -/
+theorem isComplete_iff_right {P : PROP.{u₁}} {S : PROP.{u₂}} {T : PROP.{u₃}}
+    (F : PROPFunctor P S) (e : PROPEquiv S T) :
+    (F.comp e.toFun).IsComplete ↔ F.IsComplete :=
+  isComplete_comp_target_iff F e
+
+/-- Transfer completeness across a `PROPEquiv` given pointwise semantic agreement. -/
+theorem isComplete_iff_of_sem {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    (e : PROPEquiv P Q) (I_P : PROPFunctor P S) (I_Q : PROPFunctor Q S)
+    (hsem : ∀ {m n : ℕ} (f : P.Hom m n), I_P.map f = I_Q.map (e.toFun.map f)) :
+    I_P.IsComplete ↔ I_Q.IsComplete := by
+  have heq : I_P = e.toFun.comp I_Q := PROPFunctor.ext hsem
+  rw [heq]
+  exact e.isComplete_iff_left I_Q
+
+/-- Transfer fullness across a `PROPEquiv` on the left (source PROP). -/
+theorem isFull_iff_left {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    (e : PROPEquiv P Q) (F : PROPFunctor Q S) :
+    (e.toFun.comp F).IsFull ↔ F.IsFull :=
+  ⟨PROPFunctor.isFull_of_comp_right, fun hF => PROPFunctor.IsFull.comp e.toFun_isFull hF⟩
+
+/-- Transfer fullness across a `PROPEquiv` on the right (target semantic PROP). -/
+theorem isFull_iff_right {P : PROP.{u₁}} {S : PROP.{u₂}} {T : PROP.{u₃}}
+    (F : PROPFunctor P S) (e : PROPEquiv S T) :
+    (F.comp e.toFun).IsFull ↔ F.IsFull :=
+  ⟨PROPFunctor.isFull_of_faithful_comp e.toFun_isFaithful,
+    fun hF => PROPFunctor.IsFull.comp hF e.toFun_isFull⟩
+
+end PROPEquiv
+
+/-! ### `QuotPROP` and `DaggerQuotPROP` Completeness Characterizations -/
+
+namespace QuotPROP
+
+/-- The quotient projection `QuotPROP.proj P R` is full. -/
+theorem proj_isFull (P : PROP.{u₁}) (R : ∀ {m n : ℕ}, P.Hom m n → P.Hom m n → Prop) :
+    (proj P R).IsFull :=
+  fun q => proj_surjective P R q
+
+/-- **Quotient PROP Completeness Characterization**: `QuotPROP.lift F hR` is complete if and only
+if semantically equal morphisms of `P` are related by the monoidal congruence `PROPCon P R`. -/
+theorem isComplete_lift_iff {P : PROP.{u₁}}
+    {R : ∀ {m n : ℕ}, P.Hom m n → P.Hom m n → Prop} {S : PROP.{u₂}}
+    (F : PROPFunctor P S)
+    (hR : ∀ {m n : ℕ} {f g : P.Hom m n}, R f g → F.map f = F.map g) :
+    (lift F hR).IsComplete ↔
+      ∀ {m n : ℕ} (f g : P.Hom m n), F.map f = F.map g → PROPCon P R f g := by
+  constructor
+  · intro hComp m n f g hEq
+    exact exact (hComp ((proj P R).map f) ((proj P R).map g) hEq)
+  · intro hCon m n q₁ q₂ hEq
+    obtain ⟨f₁, rfl⟩ := proj_surjective P R q₁
+    obtain ⟨f₂, rfl⟩ := proj_surjective P R q₂
+    exact sound_con (hCon f₁ f₂ hEq)
+
+/-- Fullness of `QuotPROP.lift F hR` is equivalent to fullness of `F`. -/
+theorem isFull_lift_iff {P : PROP.{u₁}}
+    {R : ∀ {m n : ℕ}, P.Hom m n → P.Hom m n → Prop} {S : PROP.{u₂}}
+    (F : PROPFunctor P S)
+    (hR : ∀ {m n : ℕ} {f g : P.Hom m n}, R f g → F.map f = F.map g) :
+    (lift F hR).IsFull ↔ F.IsFull := by
+  constructor
+  · intro hFull
+    exact PROPFunctor.IsFull.comp (proj_isFull P R) hFull
+  · intro hFull
+    exact PROPFunctor.isFull_of_comp_right (F := proj P R) hFull
+
+end QuotPROP
+
+namespace DaggerQuotPROP
+
+/-- The dagger quotient projection `DaggerQuotPROP.proj P R` is full. -/
+theorem proj_isFull (P : DaggerPROP.{u₁}) (R : ∀ {m n : ℕ}, P.Hom m n → P.Hom m n → Prop) :
+    (proj P R).toPROPFunctor.IsFull :=
+  fun q => proj_surjective P R q
+
+/-- **Dagger Quotient PROP Completeness Characterization**: `DaggerQuotPROP.lift F hR` is complete
+if and only if semantically equal morphisms of `P` are related by `DaggerPROPCon P R`. -/
+theorem isComplete_lift_iff {P : DaggerPROP.{u₁}}
+    {R : ∀ {m n : ℕ}, P.Hom m n → P.Hom m n → Prop} {S : DaggerPROP.{u₂}}
+    (F : DaggerPROPFunctor P S)
+    (hR : ∀ {m n : ℕ} {f g : P.Hom m n}, R f g → F.map f = F.map g) :
+    (lift F hR).toPROPFunctor.IsComplete ↔
+      ∀ {m n : ℕ} (f g : P.Hom m n), F.map f = F.map g → DaggerPROPCon P R f g := by
+  constructor
+  · intro hComp m n f g hEq
+    exact exact (hComp ((proj P R).map f) ((proj P R).map g) hEq)
+  · intro hCon m n q₁ q₂ hEq
+    obtain ⟨f₁, rfl⟩ := proj_surjective P R q₁
+    obtain ⟨f₂, rfl⟩ := proj_surjective P R q₂
+    exact sound_con (hCon f₁ f₂ hEq)
+
+/-- Fullness of `DaggerQuotPROP.lift F hR` is equivalent to fullness of `F`. -/
+theorem isFull_lift_iff {P : DaggerPROP.{u₁}}
+    {R : ∀ {m n : ℕ}, P.Hom m n → P.Hom m n → Prop} {S : DaggerPROP.{u₂}}
+    (F : DaggerPROPFunctor P S)
+    (hR : ∀ {m n : ℕ} {f g : P.Hom m n}, R f g → F.map f = F.map g) :
+    (lift F hR).toPROPFunctor.IsFull ↔ F.toPROPFunctor.IsFull := by
+  constructor
+  · intro hFull
+    exact PROPFunctor.IsFull.comp (proj_isFull P R) hFull
+  · intro hFull
+    exact PROPFunctor.isFull_of_comp_right (F := (proj P R).toPROPFunctor) hFull
+
+end DaggerQuotPROP
+
+/-! ### `CoprodPROP` and `DaggerCoprodPROP` Completeness Helpers -/
+
+namespace CoprodPROP
+
+/-- **Coproduct PROP Completeness Characterization**: `CoprodPROP.elim F G` is complete if and only
+if semantically equal coproduct terms are related by `CoprodCon P Q`. -/
+theorem isComplete_elim_iff {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    (F : PROPFunctor P S) (G : PROPFunctor Q S) :
+    (elim F G).IsComplete ↔
+      ∀ {m n : ℕ} (t₁ t₂ : CoprodTerm P Q m n),
+        t₁.eval F G = t₂.eval F G → CoprodCon P Q t₁ t₂ := by
+  constructor
+  · intro hComp m n t₁ t₂ hEq
+    exact exact (hComp (ofTerm t₁) (ofTerm t₂) hEq)
+  · intro hCon m n c₁ c₂ hEq
+    refine Quot.inductionOn c₁ (fun t₁ => Quot.inductionOn c₂ (fun t₂ hEq' => ?_)) hEq
+    exact Quot.sound (hCon t₁ t₂ hEq')
+
+/-- **Quotient-of-Coproduct Completeness Characterization**: characterizes completeness of the
+induced semantic functor out of `QuotPROP (CoprodPROP P Q) R` directly on syntactic coproduct
+terms `CoprodTerm P Q`. -/
+theorem isComplete_quot_elim_iff {P : PROP.{u₁}} {Q : PROP.{u₂}} {S : PROP.{u₃}}
+    {R : ∀ {m n : ℕ}, (CoprodPROP P Q).Hom m n → (CoprodPROP P Q).Hom m n → Prop}
+    (F : PROPFunctor P S) (G : PROPFunctor Q S)
+    (hR : ∀ {m n : ℕ} {f g : (CoprodPROP P Q).Hom m n},
+      R f g → (elim F G).map f = (elim F G).map g) :
+    (QuotPROP.lift (elim F G) hR).IsComplete ↔
+      ∀ {m n : ℕ} (t₁ t₂ : CoprodTerm P Q m n),
+        t₁.eval F G = t₂.eval F G →
+          PROPCon (CoprodPROP P Q) R (ofTerm t₁) (ofTerm t₂) := by
+  rw [QuotPROP.isComplete_lift_iff]
+  constructor
+  · intro hCon m n t₁ t₂ hEq
+    exact hCon (ofTerm t₁) (ofTerm t₂) hEq
+  · intro hCon m n c₁ c₂ hEq
+    refine Quot.inductionOn c₁ (fun t₁ => Quot.inductionOn c₂ (fun t₂ hEq' => ?_)) hEq
+    exact hCon t₁ t₂ hEq'
+
+end CoprodPROP
+
+namespace DaggerCoprodPROP
+
+/-- **Dagger Coproduct PROP Completeness Characterization**: `DaggerCoprodPROP.elim F G` is
+complete if and only if semantically equal dagger coproduct terms are related by
+`DaggerCoprodCon P Q`. -/
+theorem isComplete_elim_iff {P : DaggerPROP.{u₁}} {Q : DaggerPROP.{u₂}} {S : DaggerPROP.{u₃}}
+    (F : DaggerPROPFunctor P S) (G : DaggerPROPFunctor Q S) :
+    (elim F G).toPROPFunctor.IsComplete ↔
+      ∀ {m n : ℕ} (t₁ t₂ : DaggerCoprodTerm P Q m n),
+        t₁.eval F G = t₂.eval F G → DaggerCoprodCon P Q t₁ t₂ := by
+  constructor
+  · intro hComp m n t₁ t₂ hEq
+    exact exact (hComp (ofTerm t₁) (ofTerm t₂) hEq)
+  · intro hCon m n c₁ c₂ hEq
+    refine Quot.inductionOn c₁ (fun t₁ => Quot.inductionOn c₂ (fun t₂ hEq' => ?_)) hEq
+    exact Quot.sound (hCon t₁ t₂ hEq')
+
+/-- **Dagger Quotient-of-Coproduct Completeness Characterization**: characterizes completeness of
+the induced semantic functor out of `DaggerQuotPROP (DaggerCoprodPROP P Q) R` directly on
+syntactic dagger coproduct terms. -/
+theorem isComplete_quot_elim_iff {P : DaggerPROP.{u₁}} {Q : DaggerPROP.{u₂}} {S : DaggerPROP.{u₃}}
+    {R : ∀ {m n : ℕ}, (DaggerCoprodPROP P Q).Hom m n → (DaggerCoprodPROP P Q).Hom m n → Prop}
+    (F : DaggerPROPFunctor P S) (G : DaggerPROPFunctor Q S)
+    (hR : ∀ {m n : ℕ} {f g : (DaggerCoprodPROP P Q).Hom m n},
+      R f g → (elim F G).map f = (elim F G).map g) :
+    (DaggerQuotPROP.lift (elim F G) hR).toPROPFunctor.IsComplete ↔
+      ∀ {m n : ℕ} (t₁ t₂ : DaggerCoprodTerm P Q m n),
+        t₁.eval F G = t₂.eval F G →
+          DaggerPROPCon (DaggerCoprodPROP P Q) R (ofTerm t₁) (ofTerm t₂) := by
+  rw [DaggerQuotPROP.isComplete_lift_iff]
+  constructor
+  · intro hCon m n t₁ t₂ hEq
+    exact hCon (ofTerm t₁) (ofTerm t₂) hEq
+  · intro hCon m n c₁ c₂ hEq
+    refine Quot.inductionOn c₁ (fun t₁ => Quot.inductionOn c₂ (fun t₂ hEq' => ?_)) hEq
+    exact hCon t₁ t₂ hEq'
+
+end DaggerCoprodPROP
 
 end CoherenceTheorems

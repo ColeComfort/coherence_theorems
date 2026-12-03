@@ -714,4 +714,282 @@ macro "on_wires_comm" : tactic =>
     apply onWires_disjoint_comm
     decide))
 
+/-! ### Local Rewriting Lemmas and `rewrite_local` Tactic -/
+
+/-- Congruence in both the wire embedding (up to pointwise equality) and the local morphism. -/
+theorem onWires_emb_congr (P : PROP.{u}) {k n : ℕ} {ι₁ ι₂ : Fin k ↪ Fin n}
+    (hι : ∀ j : Fin k, ι₁ j = ι₂ j) {f g : P.Hom k k} (hf : f = g) :
+    onWires P ι₁ f = onWires P ι₂ g := by
+  have h : ι₁ = ι₂ := Function.Embedding.ext hι
+  subst h
+  exact onWires_congr P ι₁ hf
+
+/-- Right-associated fusion of adjacent `onWires` morphisms on the same wire tuple `ι`. -/
+theorem onWires_comp_assoc (P : PROP.{u}) {k n l : ℕ} (ι : Fin k ↪ Fin n)
+    (f g : P.Hom k k) (post : P.Hom n l) :
+    P.comp (onWires P ι f) (P.comp (onWires P ι g) post) =
+      P.comp (onWires P ι (P.comp f g)) post := by
+  rw [← P.assoc, onWires_comp]
+
+/-- Fuse two sequential `onWires` morphisms whose embeddings agree pointwise. -/
+theorem onWires_comp_same (P : PROP.{u}) {k n : ℕ} {ι₁ ι₂ : Fin k ↪ Fin n}
+    (hι : ∀ j : Fin k, ι₁ j = ι₂ j) (f g : P.Hom k k) :
+    P.comp (onWires P ι₁ f) (onWires P ι₂ g) = onWires P ι₁ (P.comp f g) := by
+  have h : ι₁ = ι₂ := Function.Embedding.ext hι
+  subst h
+  exact onWires_comp P ι₁ f g
+
+/-- Rewrite a local `onWires` sub-expression embedded inside a composition `pre ≫ _ ≫ post`. -/
+theorem onWires_comp_eq_of_eq (P : PROP.{u}) {a k n b : ℕ} (ι : Fin k ↪ Fin n)
+    (pre : P.Hom a n) {f g : P.Hom k k} (post : P.Hom n b) (hf : f = g) :
+    P.comp pre (P.comp (onWires P ι f) post) = P.comp pre (P.comp (onWires P ι g) post) := by
+  rw [hf]
+
+/-- Rewrite `onWires P ι₁ f = onWires P ι₂ g` when `ι₂` permutes `ι₁` by `ρ` and `f` equals
+`g` conjugated by `PermPROP.permHom P ρ`. -/
+theorem onWires_eq_of_local_rule (P : PROP.{u}) {k n : ℕ} {ι₁ ι₂ : Fin k ↪ Fin n}
+    (ρ : Equiv.Perm (Fin k)) (hι : ∀ j : Fin k, ι₂ j = ι₁ (ρ j))
+    {f g : P.Hom k k}
+    (hr : f = P.comp (PermPROP.permHom P ρ.symm) (P.comp g (PermPROP.permHom P ρ))) :
+    onWires P ι₁ f = onWires P ι₂ g := by
+  have h : ι₂ = ρ.toEmbedding.trans ι₁ := Function.Embedding.ext hι
+  rw [h, onWires_relabel, ← hr]
+
+/-- Rewrite a composition `onWires P ι₁ f ≫ onWires P ι₂ g` when `ι₂` is a permutation `ρ` of `ι₁`
+using a local 2-gate relation `f ≫ (ρ⁻¹ ≫ g ≫ ρ) = rhs`. -/
+theorem onWires_comp_relabel_eq (P : PROP.{u}) {k n : ℕ} {ι₁ ι₂ : Fin k ↪ Fin n}
+    (ρ : Equiv.Perm (Fin k)) (hι : ∀ j : Fin k, ι₂ j = ι₁ (ρ j))
+    {f g rhs : P.Hom k k}
+    (hr : P.comp f (P.comp (PermPROP.permHom P ρ.symm) (P.comp g (PermPROP.permHom P ρ))) = rhs) :
+    P.comp (onWires P ι₁ f) (onWires P ι₂ g) = onWires P ι₁ rhs := by
+  have h : ι₂ = ρ.toEmbedding.trans ι₁ := Function.Embedding.ext hι
+  rw [h, onWires_relabel, onWires_comp, hr]
+
+/-- Right-associated commutation of disjoint `onWires` morphisms inside a larger composition. -/
+theorem onWires_disjoint_comm_assoc (P : PROP.{u}) {k₁ k₂ n l : ℕ}
+    (ι₁ : Fin k₁ ↪ Fin n) (ι₂ : Fin k₂ ↪ Fin n) (hdisj : ∀ i j, ι₁ i ≠ ι₂ j)
+    (f : P.Hom k₁ k₁) (g : P.Hom k₂ k₂) (post : P.Hom n l) :
+    P.comp (onWires P ι₁ f) (P.comp (onWires P ι₂ g) post) =
+      P.comp (onWires P ι₂ g) (P.comp (onWires P ι₁ f) post) := by
+  rw [← P.assoc, onWires_disjoint_comm P ι₁ ι₂ hdisj f g, P.assoc]
+
+/-- **Nesting / functoriality of `onWires`**: applying `f` on a sub-tuple `sub.trans ι` equals
+focusing onto `ι` and applying `onWires P sub f` locally. -/
+theorem onWires_nest (P : PROP.{u}) {k₁ k n : ℕ}
+    (sub : Fin k₁ ↪ Fin k) (ι : Fin k ↪ Fin n) (f : P.Hom k₁ k₁) :
+    onWires P (sub.trans ι) f = onWires P ι (onWires P sub f) := by
+  have hk₁ : k₁ ≤ k := card_le_of_emb sub
+  have hk : k ≤ n := card_le_of_emb ι
+  have hk₁n : k₁ ≤ n := card_le_of_emb (sub.trans ι)
+  let ρLift : Equiv.Perm (Fin n) :=
+    homCast (Hom := fun a b => Fin a ≃ Fin b) (Nat.add_sub_of_le hk) (Nat.add_sub_of_le hk)
+      (finEquivTensor (focusPerm sub) (Equiv.refl (Fin (n - k))))
+  have hπ : ∀ j : Fin k₁, ((focusPerm ι).trans ρLift) ((sub.trans ι) j) =
+      ⟨j.val, lt_of_lt_of_le j.isLt hk₁n⟩ := by
+    intro j
+    apply Fin.ext
+    change (ρLift (focusPerm ι (ι (sub j)))).val = j.val
+    rw [focusPerm_apply_emb ι (sub j)]
+    dsimp only [ρLift]
+    rw [homCast_finEquiv]
+    simp only [Fin.val_cast, finEquivTensor_apply_val]
+    split_ifs with h
+    · have heq : (⟨(sub j).val, h⟩ : Fin k) = sub j := Fin.ext rfl
+      rw [heq, focusPerm_apply_emb sub j]
+    · exact (h (sub j).isLt).elim
+  have hcast : ∀ {a b : ℕ} (h : a = b) (σ : Equiv.Perm (Fin a)),
+      PermPROP.permHom P (homCast (Hom := fun x y => Fin x ≃ Fin y) h h σ) =
+        homCast h h (PermPROP.permHom P σ) := by
+    rintro a _ rfl σ; rfl
+  have hρLift_symm : ρLift.symm =
+      homCast (Hom := fun a b => Fin a ≃ Fin b) (Nat.add_sub_of_le hk) (Nat.add_sub_of_le hk)
+        (finEquivTensor (focusPerm sub).symm (Equiv.refl (Fin (n - k)))) := by
+    apply Equiv.ext; intro x
+    apply ρLift.injective
+    rw [Equiv.apply_symm_apply]
+    apply Fin.ext
+    dsimp only [ρLift]
+    rw [homCast_finEquiv, homCast_finEquiv]
+    simp only [Fin.val_cast, finEquivTensor_apply_val, Equiv.refl_apply]
+    split_ifs with h1 h2 h2
+    · have heq : (⟨((focusPerm sub).symm ⟨x.val, h1⟩).val, h2⟩ : Fin k) =
+          (focusPerm sub).symm ⟨x.val, h1⟩ := Fin.ext rfl
+      rw [heq, Equiv.apply_symm_apply]
+    · exact (h2 ((focusPerm sub).symm ⟨x.val, h1⟩).isLt).elim
+    · omega
+    · omega
+  have hf_split :
+      homCast (Nat.add_sub_of_le hk₁n) (Nat.add_sub_of_le hk₁n) (P.tensor f (P.id (n - k₁))) =
+      homCast (Nat.add_sub_of_le hk) (Nat.add_sub_of_le hk)
+        (P.tensor
+          (homCast (Nat.add_sub_of_le hk₁) (Nat.add_sub_of_le hk₁) (P.tensor f (P.id (k - k₁))))
+          (P.id (n - k))) := by
+    have hrem : (k - k₁) + (n - k) = n - k₁ := by omega
+    have hid : P.id (n - k₁) = homCast hrem hrem (P.tensor (P.id (k - k₁)) (P.id (n - k))) := by
+      rw [P.tensor_id, PermPROP.homCast_id]
+    rw [hid, PermPROP.homCast_tensor_right, homCast_trans,
+      ← P.tensor_assoc f (P.id (k - k₁)) (P.id (n - k)), homCast_trans,
+      PermPROP.homCast_tensor_left, homCast_trans]
+  have hmid :
+      P.comp (PermPROP.permHom P ρLift)
+        (P.comp
+          (homCast (Nat.add_sub_of_le hk₁n) (Nat.add_sub_of_le hk₁n) (P.tensor f (P.id (n - k₁))))
+          (PermPROP.permHom P ρLift.symm)) =
+      homCast (Nat.add_sub_of_le hk) (Nat.add_sub_of_le hk)
+        (P.tensor (onWires P sub f) (P.id (n - k))) := by
+    rw [hf_split, hρLift_symm]
+    dsimp only [ρLift]
+    rw [hcast, hcast, PermPROP.permHom_tensor, PermPROP.permHom_tensor, PermPROP.permHom_refl,
+      PermPROP.homCast_comp, PermPROP.homCast_comp, P.tensor_comp, P.tensor_comp,
+      P.id_comp, P.id_comp]
+    rfl
+  rw [onWires_eq_of_perm P (sub.trans ι) f ((focusPerm ι).trans ρLift) hπ]
+  have hsymm : ((focusPerm ι).trans ρLift).symm = ρLift.symm.trans (focusPerm ι).symm := by
+    ext x; simp
+  rw [hsymm, PermPROP.permHom_trans, PermPROP.permHom_trans]
+  unfold onWires
+  calc
+    P.comp (P.comp (PermPROP.permHom P (focusPerm ι)) (PermPROP.permHom P ρLift))
+        (P.comp
+          (homCast (Nat.add_sub_of_le hk₁n) (Nat.add_sub_of_le hk₁n) (P.tensor f (P.id (n - k₁))))
+          (P.comp (PermPROP.permHom P ρLift.symm) (PermPROP.permHom P (focusPerm ι).symm)))
+      = P.comp (PermPROP.permHom P (focusPerm ι))
+          (P.comp
+            (P.comp (PermPROP.permHom P ρLift)
+              (P.comp
+                (homCast (Nat.add_sub_of_le hk₁n) (Nat.add_sub_of_le hk₁n)
+                  (P.tensor f (P.id (n - k₁))))
+                (PermPROP.permHom P ρLift.symm)))
+            (PermPROP.permHom P (focusPerm ι).symm)) := by simp only [P.assoc]
+    _ = _ := by rw [hmid]; rfl
+
+/-- Rewrite a composition of two overlapping local gates `onWires P ι₁ f ≫ onWires P ι₂ g`
+inside an `n`-wire diagram by lifting both into a common `k`-wire window `ι` via `sub₁`, `sub₂`
+and applying a local `k`-wire relation `hr`. -/
+theorem onWires_comp_sub_eq (P : PROP.{u}) {k₁ k₂ k n : ℕ}
+    (ι : Fin k ↪ Fin n) (sub₁ : Fin k₁ ↪ Fin k) (sub₂ : Fin k₂ ↪ Fin k)
+    {ι₁ : Fin k₁ ↪ Fin n} {ι₂ : Fin k₂ ↪ Fin n}
+    (h₁ : ∀ j : Fin k₁, ι₁ j = ι (sub₁ j)) (h₂ : ∀ j : Fin k₂, ι₂ j = ι (sub₂ j))
+    {f : P.Hom k₁ k₁} {g : P.Hom k₂ k₂} {rhs : P.Hom k k}
+    (hr : P.comp (onWires P sub₁ f) (onWires P sub₂ g) = rhs) :
+    P.comp (onWires P ι₁ f) (onWires P ι₂ g) = onWires P ι rhs := by
+  have heq₁ : ι₁ = sub₁.trans ι := Function.Embedding.ext h₁
+  have heq₂ : ι₂ = sub₂.trans ι := Function.Embedding.ext h₂
+  rw [heq₁, heq₂, onWires_nest, onWires_nest, onWires_comp, hr]
+
+/-- If a local morphism `f` equals `P.id k`, then `onWires P ι f = P.id n`. -/
+theorem onWires_eq_id (P : PROP.{u}) {k n : ℕ} (ι : Fin k ↪ Fin n) {f : P.Hom k k}
+    (h : f = P.id k) : onWires P ι f = P.id n := by
+  rw [h, onWires_id]
+
+/-- Normalize `onWires` expressions in the goal (`onWires_id`, `onWires_comp`,
+`onWires_comp_assoc`, `onWires_dagger`, `onWires_map`, `PROP.id_comp`, `PROP.comp_id`, `PROP.assoc`)
+and close trivial, extensional-embedding, disjoint-commutation, or local-wiring goals via
+`decide` and `smc_wire`. -/
+macro "rewrite_local" : tactic =>
+  `(tactic| (
+    try simp only [
+      onWires_id,
+      onWires_comp,
+      onWires_comp_assoc,
+      onWires_dagger,
+      onWires_map,
+      PROP.id_comp,
+      PROP.comp_id,
+      PROP.assoc
+    ]
+    try first
+      | rfl
+      | (apply onWires_eq_id; first | rfl | smc_wire)
+      | (apply onWires_congr; first | rfl | smc_wire)
+      | (apply onWires_emb_congr; · (intro j; fin_cases j <;> decide); · first | rfl | smc_wire)
+      | on_wires_comm))
+
+/-- Apply local gate rewrite rules `[r₁, r₂, ...]` inside arbitrary `onWires` contexts!
+
+First normalizes and fuses adjacent `onWires` terms on matching wire tuples (`onWires_comp`,
+`onWires_comp_assoc`, `onWires_id`, `onWires_dagger`, `onWires_map`, `PROP.assoc`, `PROP.id_comp`,
+`PROP.comp_id`), rewrites with `[r₁, r₂, ...]` (supporting `← r`), re-normalizes any newly exposed
+identities or adjacent gates, and automatically discharges residual extensional-embedding or
+local-wiring obligations via `decide` and `smc_wire`. -/
+macro "rewrite_local" "[" rules:Lean.Parser.Tactic.simpLemma,+ "]" : tactic =>
+  `(tactic| (
+    try simp only [
+      onWires_id,
+      onWires_comp,
+      onWires_comp_assoc,
+      onWires_dagger,
+      onWires_map,
+      PROP.id_comp,
+      PROP.comp_id,
+      PROP.assoc
+    ]
+    simp only [$rules,*]
+    try simp only [
+      onWires_id,
+      onWires_comp,
+      onWires_comp_assoc,
+      onWires_dagger,
+      onWires_map,
+      PROP.id_comp,
+      PROP.comp_id,
+      PROP.assoc
+    ]
+    try first
+      | rfl
+      | (apply onWires_eq_id; first | rfl | smc_wire)
+      | (apply onWires_congr; first | rfl | smc_wire)
+      | (apply onWires_emb_congr; · (intro j; fin_cases j <;> decide); · first | rfl | smc_wire)))
+
+/-! ### Self-Contained `rewrite_local` Verification Examples -/
+
+section Examples
+
+/-- Example 1: Cancel an involutive 2-wire gate inside an arbitrary 5-wire composition chain
+using `rewrite_local [hinv]`. -/
+example {P : PROP.{u}} (pre : P.Hom 5 5) (post : P.Hom 5 5) (g : P.Hom 2 2)
+    (hinv : P.comp g g = P.id 2) :
+    P.comp pre
+      (P.comp (onWires P (wireEmb2 (0 : Fin 5) 3 (by decide)) g)
+        (P.comp (onWires P (wireEmb2 (0 : Fin 5) 3 (by decide)) g) post)) =
+      P.comp pre post := by
+  rewrite_local [hinv]
+
+/-- Example 2: Multi-step local simplification combining disjoint-wire commutation and
+`rewrite_local` with two local gate identities on a 4-wire diagram. -/
+example {P : PROP.{u}} (u : P.Hom 1 1) (v : P.Hom 2 2)
+    (hu : P.comp u u = P.id 1) (hv : P.comp v v = P.id 2) :
+    P.comp (onWires P (wireEmb1 (0 : Fin 4)) u)
+      (P.comp (onWires P (wireEmb2 (1 : Fin 4) 3 (by decide)) v)
+        (P.comp (onWires P (wireEmb1 (0 : Fin 4)) u)
+          (onWires P (wireEmb2 (1 : Fin 4) 3 (by decide)) v))) = P.id 4 := by
+  rw [onWires_disjoint_comm_assoc P (wireEmb2 (1 : Fin 4) 3 (by decide))
+    (wireEmb1 (0 : Fin 4)) (by decide)]
+  rewrite_local [hu, hv]
+
+/-- Example 3: Overlapping 2-gate local rewrite lifted from a 3-wire window into a 5-wire diagram
+via `onWires_comp_sub_eq` and `rewrite_local`. -/
+example {P : PROP.{u}} (g₁ g₂ : P.Hom 2 2) (rhs : P.Hom 3 3)
+    (hrel : P.comp (onWires P (wireEmb2 (0 : Fin 3) 1 (by decide)) g₁)
+      (onWires P (wireEmb2 (1 : Fin 3) 2 (by decide)) g₂) = rhs) :
+    P.comp (onWires P (wireEmb2 (2 : Fin 5) 0 (by decide)) g₁)
+      (onWires P (wireEmb2 (0 : Fin 5) 4 (by decide)) g₂) =
+    onWires P (wireEmb3 (2 : Fin 5) 0 4 (by decide) (by decide) (by decide)) rhs := by
+  exact onWires_comp_sub_eq P
+    (wireEmb3 (2 : Fin 5) 0 4 (by decide) (by decide) (by decide))
+    (wireEmb2 (0 : Fin 3) 1 (by decide))
+    (wireEmb2 (1 : Fin 3) 2 (by decide))
+    (by intro j; fin_cases j <;> decide)
+    (by intro j; fin_cases j <;> decide)
+    hrel
+
+/-- Example 4: Local wiring rewrite discharging the wire-permutation identity via `smc_wire`. -/
+example {P : PROP.{u}} :
+    onWires P (wireEmb2 (1 : Fin 4) 3 (by decide)) (P.comp (P.braid 1 1) (P.braid 1 1)) =
+      onWires P (wireEmb2 (1 : Fin 4) 3 (by decide)) (P.id 2) := by
+  rewrite_local
+
+end Examples
+
 end CoherenceTheorems
+

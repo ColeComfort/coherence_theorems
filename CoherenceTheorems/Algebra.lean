@@ -7,3 +7,4 @@ module
 
 public import CoherenceTheorems.Algebra.SelfDualPROP
 public import CoherenceTheorems.Algebra.Frobenius
+public import CoherenceTheorems.Algebra.Hopf
