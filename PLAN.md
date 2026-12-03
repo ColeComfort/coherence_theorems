@@ -30,7 +30,8 @@
      BGKSZ DPOI hypergraph rewriting (`DPO`, `Monogamous`).
 5. **`Tactics/`** *(CategoryTheory + Algebra + Coherence + Rewriting + Lean)*
    - Proof-by-reflection and local-rewriting tactics: `DaggerSimp`, `SmcWire`, `RewriteLocal`,
-     `BrauerWire`, `BialgNorm`, `SpiderFuse` (and upcoming reflective `DPO` tactics).
+     `BrauerWire`, `BialgNorm`, `SpiderFuse`, and reflective BGKSZ `DPO` (`dpo_iso`,
+     `dpo_matches`, `dpo_prove`).
 6. **`Syntax/`** *(Never imports `Semantics` or `Completeness`)*
    - Pure generator-and-relation graphical calculi and syntactic derived laws:
      `RingBialgebra` (`HAPROP`), `InteractingHopf` (`IHSp`, `IHRel`, `IH`).
@@ -68,17 +69,19 @@
 ## Status & Next Milestones
 - **Completed**:
   - Core categorical mixins, `IntConstruction`, `PROP` combinators, `Scalable`, `CPM`.
-  - Structural coherence: `PermPROP`, `FinSet`, `CospanFinSet`, `DecoratedCospan`,
-    `SpanFinSet`, `FreeTracedBij`, `Brauer`, `OpenHypergraph`.
+  - Structural coherence: `PermPROP`, `FinSet` (`≌ FintypeCat`), `CospanFinSet`,
+    `DecoratedCospan`, `SpanFinSet`, `FreeTracedBij`, `Brauer`, `OpenHypergraph`.
+  - Mathlib compatibility bridges (`ARS.Joinable`, `MonObj`/`ComonObj`/`BimonObj`/`HopfObj`,
+    `FinSetPROP ≌ FintypeCat`, `FGFreeMod ⥤ FGModuleCat`).
   - Rewriting foundations: `ARS`, `DPO`, `Monogamous`.
   - Tactics: `dagger_simp`, `smc_wire`, `rewrite_local`, `brauer_wire`, `bialg_norm`,
-    `spider_fuse`.
+    `spider_fuse`, and reflective BGKSZ `DPO` (`dpo_iso`, `dpo_matches`, `dpo_prove`)
+    verified in `Tests/DPOTests.lean`.
   - Modular linear semantics over PIDs (`MatAdd`, `Qudit`, `FreeMod`, `LinSpan`, `LinRel`,
     `LinRelMod`, `SpanToRel`).
   - Completeness: `HAPROP ≃ MatAddPROP ≃ FGFreeMod`, `IHSp ≃ SpanMatPROP ≃ LinSpanFGFree`,
     `IHRel ≃ LinRelPROP R ≃ LinRelFGFree R`, and `IH ≃ LinRelPROP (FractionRing R)`.
   - Strict 8-layer architecture with compile-time `ArchitectureAudit` and `AxiomAudit`.
 - **Next**:
-  - Reflective BGKSZ DPOI tactic suite (`Tactics/DPO/`: `dpo_iso`, `dpo_matches`, `dpo_prove`).
   - Unified Graphical Symplectic Algebra (`GSA`/`GASA`) & Delayed Stabilizer ZX (`DZX`)
     parameterized modularly over arbitrary involutive fields `(K, ★)`.

@@ -7,6 +7,7 @@ module
 
 import CoherenceTheorems
 import Tests.TacticBenchmarks
+import Tests.DPOTests
 import Lean
 
 /-!
@@ -173,3 +174,15 @@ private def checkNoForbiddenAxioms (declName : Name) : CommandElabM Unit := do
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.HopfAlgInPROP.toHopf
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.FinSetPROP.equivFintypeCat
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.FGFreeMod.toFGModuleCat
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.HypExpr.sound_iso
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.HypExpr.sound_dpoiChain
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_braid_natural
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_gen_snake
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_obj_syntax
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_contextual_cancel
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_two_step
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_three_step
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.ihsp_g_bδ_cap_eq_c
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.ihsp_blackCup_slide_scale
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.ihsp_c_wμ_eq
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.ihsp_g_wη_eq_cup_c

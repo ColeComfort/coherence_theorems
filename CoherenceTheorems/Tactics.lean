@@ -11,6 +11,7 @@ public import CoherenceTheorems.Tactics.RewriteLocal
 public import CoherenceTheorems.Tactics.BrauerWire
 public import CoherenceTheorems.Tactics.SpiderFuse
 public import CoherenceTheorems.Tactics.BialgNorm
+public import CoherenceTheorems.Tactics.DPO
 
 /-!
 # Tactics Layer
@@ -22,4 +23,5 @@ Re-exports all decision procedures and diagram-rewriting tactics:
 * `CoherenceTheorems.Tactics.BrauerWire` — `brauer_wire` / `bend_wires`
 * `CoherenceTheorems.Tactics.SpiderFuse` — `spider_fuse`
 * `CoherenceTheorems.Tactics.BialgNorm` — `bialg_norm`
+* `CoherenceTheorems.Tactics.DPO` — `dpo_iso`, `dpo_matches`, `dpo_prove`
 -/

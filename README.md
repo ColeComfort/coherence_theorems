@@ -44,7 +44,8 @@ Algebras, and upcoming Symplectic / ZX / ZW / ZH calculi).
 - **`CoherenceTheorems/Rewriting/`**: Abstract rewriting systems (`ARS`: Strip, Church–Rosser,
   Newman, Hindley–Rosen) and open-hypergraph DPOI rewriting (`DPO`, `Monogamous`).
 - **`CoherenceTheorems/Tactics/`**: Verified reflective & rewriting tactics (`dagger_simp`,
-  `smc_wire`, `rewrite_local`, `brauer_wire`, `bialg_norm`, `spider_fuse`).
+  `smc_wire`, `rewrite_local`, `brauer_wire`, `bialg_norm`, `spider_fuse`, and BGKSZ DPOI
+  `dpo_iso` / `dpo_matches` / `dpo_prove`).
 - **`CoherenceTheorems/Syntax/`**: Pure generator-and-relation presentations and syntactic
   derived laws (`RingBialgebra` / `HAPROP`, `InteractingHopf` / `IHSp`, `IHRel`, `IH`).
 - **`CoherenceTheorems/Semantics/`**: Concrete mathematical models (`Matrix/MatAdd`,
@@ -53,8 +54,8 @@ Algebras, and upcoming Symplectic / ZX / ZW / ZH calculi).
   `Rewriting`, `Purification`) and formal completeness proofs (`RingBialgebra`,
   `InteractingHopf` over PIDs and fraction fields).
 - **`CoherenceTheorems/Examples/`**: Smoke tests and circuit verification examples.
-- **`Tests/`**: Automated compile-time audits (`ArchitectureAudit`, `AxiomAudit`,
-  `TacticBenchmarks`).
+- **`Tests/`**: Automated compile-time audits and tactic dogfood suites (`ArchitectureAudit`,
+  `AxiomAudit`, `TacticBenchmarks`, `DPOTests`).
 
 See [PLAN.md](PLAN.md) for design rules and the phased roadmap.
 

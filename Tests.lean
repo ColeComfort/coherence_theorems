@@ -8,3 +8,4 @@ module
 public import Tests.AxiomAudit
 public import Tests.ArchitectureAudit
 public import Tests.TacticBenchmarks
+public import Tests.DPOTests
