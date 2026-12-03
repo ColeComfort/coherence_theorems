@@ -32,6 +32,8 @@ public import CoherenceTheorems.Coherence.ARS
 public import CoherenceTheorems.Semantics.MatPROP
 public import CoherenceTheorems.Semantics.FGModuleBridge
 public import CoherenceTheorems.Semantics.LinRel
+public import CoherenceTheorems.Semantics.Linear
+public import CoherenceTheorems.Coherence.InteractingHopf
 public import CoherenceTheorems.Semantics.CompletenessTransfer
 public import CoherenceTheorems.Tactics.DaggerSimp
 public import CoherenceTheorems.Tactics.SmcWire
