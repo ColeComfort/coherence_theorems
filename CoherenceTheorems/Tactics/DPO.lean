@@ -10,4 +10,10 @@ public import CoherenceTheorems.Tactics.DPO.DaggerBridge
 public import CoherenceTheorems.Tactics.DPO.Matcher
 public import CoherenceTheorems.Tactics.DPO.Extract
 public import CoherenceTheorems.Tactics.DPO.Reify
+public import CoherenceTheorems.Tactics.DPO.PhaseFlat
+public import CoherenceTheorems.Tactics.DPO.PhaseMatcher
+public import CoherenceTheorems.Tactics.DPO.PhaseReify
+public import CoherenceTheorems.Tactics.DPO.ColoredFlat
+public import CoherenceTheorems.Tactics.DPO.ColoredMatcher
+public import CoherenceTheorems.Tactics.DPO.ColoredReify
 public import CoherenceTheorems.Tactics.DPO.Tactic

@@ -37,15 +37,18 @@ Algebras, and upcoming Symplectic / ZX / ZW / ZH calculi).
   `IntConstruction`, and core `PROP/` infrastructure (`Basic`, `Combinators`, `Presented`,
   `Perm`, `OnWires`, `Traced`, `SelfDual`, `Composing`, `Scalable`, `CPM`).
 - **`CoherenceTheorems/Algebra/`**: Internal algebraic structures in PROPs (`Frobenius`,
-  `Hopf` / `RingBialgInPROP` / `HopfAlgInPROP`, and `Scalable` thick spiders).
+  `Hopf` / `RingBialgInPROP` / `HopfAlgInPROP`, and `Scalable` thick-wire Frobenius spiders).
 - **`CoherenceTheorems/Coherence/`**: Structural combinatorial models (`FinSet`, `CospanFinSet`
   spider theorem, `DecoratedCospan`, `SpanFinSet` bialgebra, `FreeTracedBij`, `Brauer`
-  Kelly–Laplaza / self-dual coherence, and `OpenHypergraph`).
+  Kelly–Laplaza / self-dual coherence, and `OpenHypergraph` including `Dagger`, `Phase`, and
+  `Colored` thick-wire open hypergraphs).
 - **`CoherenceTheorems/Rewriting/`**: Abstract rewriting systems (`ARS`: Strip, Church–Rosser,
-  Newman, Hindley–Rosen) and open-hypergraph DPOI rewriting (`DPO`, `Monogamous`).
+  Newman, Hindley–Rosen) and open-hypergraph DPOI rewriting (`DPO`, `PhaseDPO`, `ColoredDPO`,
+  `Monogamous`).
 - **`CoherenceTheorems/Tactics/`**: Verified reflective & rewriting tactics (`dagger_simp`,
-  `smc_wire`, `rewrite_local`, `brauer_wire`, `bialg_norm`, `spider_fuse`, and BGKSZ DPOI
-  `dpo_iso` / `dpo_matches` / `dpo_prove`).
+  `smc_wire`, `rewrite_local`, `brauer_wire`, `bialg_norm`, `spider_fuse`, and reflective BGKSZ
+  DPOI `dpo_iso` / `dpo_matches` / `dpo_prove` / `dpo_rw` with native `DaggerPROP`, phase-spider
+  splitting over arbitrary `[AddCommMonoid M]`, and colored symbolic-arity `∀ m n k : ℕ` support).
 - **`CoherenceTheorems/Syntax/`**: Pure generator-and-relation presentations and syntactic
   derived laws (`RingBialgebra` / `HAPROP`, `InteractingHopf` / `IHSp`, `IHRel`, `IH`).
 - **`CoherenceTheorems/Semantics/`**: Concrete mathematical models (`Matrix/MatAdd`,

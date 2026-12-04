@@ -9,7 +9,7 @@ public import CoherenceTheorems.Tactics.DPO
 public import CoherenceTheorems.Syntax.InteractingHopf.Span
 
 /-!
-# Dogfood Test Suite for BGKSZ DPOI Tactics (`dpo_iso`, `dpo_matches`, `dpo_prove`)
+# Dogfood Test Suite for BGKSZ DPOI Tactics (`dpo_iso`, `dpo_matches`, `dpo_prove`, `dpo_rw`)
 
 Validates the reflective BGKSZ DPOI tactic suite across:
 1. `dpo_iso` (0-step hypergraph isomorphism modulo SMC + compact-closed cup/cap + special
@@ -19,6 +19,11 @@ Validates the reflective BGKSZ DPOI tactic suite across:
    in Lean's kernel via `rfl`, zero `native_decide`).
 4. Real multi-generator `InteractingHopf` (`Syntax.IHSp R`) diagrammatic identities
    (`g_bδ_cap_eq_c`, `blackCup_slide_scale`, `c_wμ_eq`, `g_wη_eq_cup_c`).
+5. Native `DaggerPROP` pushing, interactive single-step `dpo_rw`, and oriented priority search.
+6. Phase-decorated open hypergraphs (`PhaseFrobInPROP M P`) over arbitrary `[AddCommMonoid M]`
+   with zero `[DecidableEq M]` and automatic ZX-style spider phase splitting.
+7. Colored / symbolic-arity (`∀ m n k : ℕ`) thick-wire Frobenius, `cupN`/`capN`, and mixed
+   concrete-and-symbolic diagrams.
 -/
 
 @[expose] public section
@@ -272,5 +277,150 @@ theorem dpo_prove_oriented_with_distractors {P : PROP.{u}} (F : SpecialCommFrobI
     (d3 : P.comp z w = P.id 1) (d4 : P.comp w x = P.id 1) :
     P.comp (P.tensor (P.comp a (P.comp b d)) (P.id 1)) F.μ = F.μ := by
   dpo_prove [→ h1, → h2, d1, d2, d3, d4]
+
+/-! ### Section 6: Phase-Decorated Open Hypergraph DPO (`PhaseFrobInPROP`, Symbolic Phase Bags) -/
+
+/-- 0-step `dpo_iso` fuses symbolic phases `F.phase α ≫ F.phase β = F.phase (α + β)` over an
+arbitrary `[AddCommMonoid M]` with zero `[DecidableEq M]`. -/
+theorem dpo_iso_phase_fuse {P : PROP.{u}} {M : Type} [AddCommMonoid M]
+    (F : PhaseFrobInPROP M P) (α β : M) :
+    P.comp (F.phase α) (F.phase β) = F.phase (β + α) := by
+  dpo_iso
+
+/-- 0-step `dpo_iso` collapses the zero-phase spider `F.phase 0 = P.id 1`. -/
+theorem dpo_iso_phase_zero {P : PROP.{u}} {M : Type} [AddCommMonoid M]
+    (F : PhaseFrobInPROP M P) :
+    F.phase (0 : M) = P.id 1 := by
+  dpo_iso
+
+/-- 0-step `dpo_iso` slides and merges symbolic phases across `F.μ`, `braid`, and `cup` around an
+arbitrary generator `f : P.Hom 1 1`. -/
+theorem dpo_iso_phase_slide_spider_cup {P : PROP.{u}} {M : Type} [AddCommMonoid M]
+    (F : PhaseFrobInPROP M P) (α β : M) (f : P.Hom 1 1) :
+    P.comp (P.tensor (F.phase α) (F.phase β))
+      (P.comp (P.braid 1 1) (P.comp F.μ f)) =
+    P.comp F.μ (P.comp (F.phase (β + α)) f) := by
+  dpo_iso
+
+/-- ZX-style automatic spider phase splitting via `dpo_prove`: splits `F.phase (π + α)` into
+`F.phase α` and `F.phase π`, pushes `F.phase π` across `X`, fuses `π + π`, and cancels! -/
+theorem dpo_prove_phase_split_zx {P : PROP.{u}} {M : Type} [AddCommMonoid M]
+    (F : PhaseFrobInPROP M P) (π α : M) (X : P.Hom 1 1)
+    (hpi : P.comp (F.phase π) X = P.comp X (F.phase π))
+    (h2pi : F.phase (π + π) = P.id 1) :
+    P.comp (F.phase (π + α)) (P.comp X (F.phase π)) =
+      P.comp (F.phase α) X := by
+  dpo_prove [hpi, h2pi]
+
+/-- Multi-wire spider phase split through `F.μ` + cancellation + fusion in one `dpo_prove` call. -/
+theorem dpo_prove_phase_split_multi_wire {P : PROP.{u}} {M : Type} [AddCommMonoid M]
+    (F : PhaseFrobInPROP M P) (α β γ : M) (g : P.Hom 1 1)
+    (hcancel : P.comp (F.phase γ) g = P.id 1) :
+    P.comp (P.tensor (P.comp (F.phase (α + γ)) g) (F.phase β)) F.μ =
+      P.comp F.μ (F.phase (β + α)) := by
+  dpo_prove [hcancel]
+
+/-- Categorical `P.Obj` syntax with `PhaseFrobInPROP`: symbolic phase fusion across braiding. -/
+theorem dpo_iso_phase_obj_syntax {P : PROP.{u}} {M : Type} [AddCommMonoid M]
+    (F : PhaseFrobInPROP M P) (α β : M) :
+    (((F.phase α : (⟨1⟩ : P.Obj) ⟶ ⟨1⟩) ⊗ₘ (F.phase β : (⟨1⟩ : P.Obj) ⟶ ⟨1⟩)) ≫
+      (β_ (⟨1⟩ : P.Obj) ⟨1⟩).hom : (⟨1⟩ ⊗ ⟨1⟩ : P.Obj) ⟶ ⟨1⟩ ⊗ ⟨1⟩) =
+      (β_ (⟨1⟩ : P.Obj) ⟨1⟩).hom ≫
+        ((F.phase β : (⟨1⟩ : P.Obj) ⟶ ⟨1⟩) ⊗ₘ (F.phase α : (⟨1⟩ : P.Obj) ⟶ ⟨1⟩)) := by
+  dpo_iso
+
+/--
+info: LHS (phased: 2 verts, 1 edges): 3 match(es):
+  • hcancel (→, convex): matches edge#0[g] (result: 1 verts, 0 edges)
+  • hcancel (←, convex): matches (wire/spider at [v#0]) (result: 2 verts, 2 edges)
+  • hcancel (←, convex): matches (wire/spider at [v#1]) (result: 2 verts, 2 edges)
+RHS (phased: 1 verts, 0 edges): 1 match(es):
+  • hcancel (←, convex): matches (wire/spider at [v#0]) (result: 1 verts, 1 edges)
+-/
+#guard_msgs in
+set_option linter.unusedTactic false in
+theorem dpo_matches_phase_smoke {P : PROP.{u}} {M : Type} [AddCommMonoid M]
+    (F : PhaseFrobInPROP M P) (α γ : M) (g : P.Hom 1 1)
+    (hcancel : P.comp (F.phase γ) g = P.id 1) :
+    P.comp (F.phase (α + γ)) g = F.phase α := by
+  dpo_matches [hcancel]
+  dpo_prove [hcancel]
+
+/-! ### Section 7: Colored / Symbolic-Arity (`∀ m n k : ℕ`) Thick-Wire DPO -/
+
+/-- Symbolic-arity braid naturality for arbitrary `m n k l : ℕ` and arbitrary multi-wire
+generators `f : P.Hom m k`, `g : P.Hom n l` in one line via `dpo_iso`! -/
+theorem dpo_iso_symbolic_braid_natural {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (m n k l : ℕ) (f : P.Hom m k) (g : P.Hom n l) :
+    P.comp (P.tensor f g) (P.braid k l) =
+      P.comp (P.braid m n) (P.tensor g f) := by
+  dpo_iso
+
+/-- Symbolic-arity thick-wire Frobenius spider law on arbitrary `n`-wire bundles with generators
+`f g : P.Hom n n`. -/
+theorem dpo_iso_symbolic_thick_frob_spider {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (n : ℕ) (f g : P.Hom n n) :
+    P.comp (P.tensor f g) (P.comp (F.thickMul n) (F.thickComul n)) =
+      P.comp (m := n + n) (n := (n + n) + n) (k := n + n)
+        (P.tensor (m₁ := n) (n₁ := n + n) (m₂ := n) (n₂ := n)
+          (P.comp f (F.thickComul n)) g)
+        (P.comp (m := (n + n) + n) (n := n + (n + n)) (k := n + n)
+          (homCast (Nat.add_assoc n n n).symm rfl (P.id (n + (n + n))))
+          (P.tensor (m₁ := n) (n₁ := n) (m₂ := n + n) (n₂ := n)
+            (P.id n) (F.thickMul n))) := by
+  dpo_iso
+
+/-- Symbolic-arity `cupN n` / `capN n` snake bending an arbitrary `f : P.Hom n n` in one line. -/
+theorem dpo_iso_symbolic_cupN_capN_snake {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (n : ℕ) (f : P.Hom n n) :
+    letI := F.toSelfDualPROP
+    P.comp (m := n) (n := n + (n + n)) (k := n)
+      (homCast (Nat.add_zero n) rfl (P.tensor (P.id n) (SelfDualPROP.cupN P n)))
+      (P.comp (m := n + (n + n)) (n := (n + n) + n) (k := n)
+        (homCast (Nat.add_assoc n n n) rfl
+          (P.tensor (P.tensor (P.id n) f) (P.id n)))
+        (homCast rfl (Nat.zero_add n) (P.tensor (SelfDualPROP.capN P n) (P.id n)))) =
+    P.comp (m := n) (n := (n + n) + n) (k := n)
+      (homCast (Nat.zero_add n) rfl (P.tensor (SelfDualPROP.cupN P n) (P.id n)))
+      (P.comp (m := (n + n) + n) (n := n + (n + n)) (k := n)
+        (homCast (Nat.add_assoc n n n).symm rfl
+          (P.tensor (P.id n) (P.tensor f (P.id n))))
+        (homCast rfl (Nat.add_zero n) (P.tensor (P.id n) (SelfDualPROP.capN P n)))) := by
+  dpo_iso
+
+/-- Categorical `P.Obj` syntax with symbolic arities `m n k l : ℕ` via `dpo_iso`. -/
+theorem dpo_iso_symbolic_obj_syntax {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (m n k l : ℕ) (f : (⟨m⟩ : P.Obj) ⟶ ⟨k⟩) (g : (⟨n⟩ : P.Obj) ⟶ ⟨l⟩) :
+    ((f ⊗ₘ g) ≫ (β_ (⟨k⟩ : P.Obj) ⟨l⟩).hom : (⟨m⟩ ⊗ ⟨n⟩ : P.Obj) ⟶ ⟨l⟩ ⊗ ⟨k⟩) =
+      (β_ (⟨m⟩ : P.Obj) ⟨n⟩).hom ≫ (g ⊗ₘ f) := by
+  dpo_iso
+
+/-- Symbolic-arity DPOI rewriting via `dpo_prove` for arbitrary `m n k : ℕ` in a braided
+thick-wire Frobenius context. -/
+theorem dpo_prove_symbolic_thick_rewrite {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (m n k : ℕ) (f : P.Hom m n) (g : P.Hom n k) (h : P.Hom m k)
+    (hfg : P.comp f g = h) :
+    P.comp (P.braid m k)
+      (P.comp (P.tensor (P.id k) (P.comp f g)) (F.thickMul k)) =
+      P.comp (P.tensor h (P.id k)) (F.thickMul k) := by
+  dpo_prove [hfg]
+
+/-- Symbolic-arity `cupN n` contextual cancellation via `dpo_prove` and `dpo_matches`. -/
+theorem dpo_prove_symbolic_cupN_cancel {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (n : ℕ) (f g : P.Hom n n) (h : P.comp f g = P.id n) :
+    letI := F.toSelfDualPROP
+    P.comp (SelfDualPROP.cupN P n) (P.tensor (P.comp f g) (P.id n)) =
+      SelfDualPROP.cupN P n := by
+  dpo_prove [h]
+
+/-- Mixed concrete 1-wire `F.μ` and symbolic `n`-wire `F.thickMul n` in the same diagram. -/
+theorem dpo_iso_mixed_concrete_symbolic {P : PROP.{u}} (F : SpecialCommFrobInPROP P)
+    (n : ℕ) (f : P.Hom 1 1) (g : P.Hom n n) :
+    P.comp (P.tensor (P.tensor f (P.id 1)) (P.tensor g (P.id n)))
+      (P.comp (P.tensor F.μ (F.thickMul n)) (P.braid 1 n)) =
+    P.comp (P.braid 2 (n + n))
+      (P.comp (P.tensor (P.tensor g (P.id n)) (P.tensor f (P.id 1)))
+        (P.tensor (F.thickMul n) F.μ)) := by
+  dpo_iso
 
 end CoherenceTheorems.Tests.DPO

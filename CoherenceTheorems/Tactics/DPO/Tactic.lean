@@ -9,6 +9,8 @@ public meta import Lean
 public meta import CoherenceTheorems.Tactics.DPO.Matcher
 public meta import CoherenceTheorems.Tactics.DPO.Extract
 public meta import CoherenceTheorems.Tactics.DPO.Reify
+public meta import CoherenceTheorems.Tactics.DPO.PhaseReify
+public meta import CoherenceTheorems.Tactics.DPO.ColoredReify
 
 /-!
 # Reflective BGKSZ DPOI Tactic Front-Ends (`dpo_iso`, `dpo_matches`, `dpo_prove`, `dpo_rw`)
@@ -19,12 +21,15 @@ zero `native_decide`, standard axioms only):
 
 * `dpo_iso` / `dpo_iso using F`: closes `lhs = rhs` when two multi-generator PROP diagrams are
   equal modulo SMC wiring + cup/cap bending + special commutative Frobenius (0-step hypergraph
-  isomorphism), pushing `D.dagger` natively when `F : SpecialCommDaggerFrobInPROP D`.
+  isomorphism), pushing `D.dagger` natively when `F : SpecialCommDaggerFrobInPROP D`, fusing and
+  sliding symbolic phases natively when `F : PhaseFrobInPROP M P`, and automatically lifting to
+  colored thick-wire hypergraphs for symbolic arities `∀ m n k : ℕ`.
 * `dpo_matches [r1, → r2, ← r3]` / `... using F`: reifies the current goal and prints which
   axioms have valid BGKSZ DPOI matches, matched generator edges/vertices, and convexity flags.
 * `dpo_prove [r1, → r2, ← r3]` / `... using F`: searches via tiered bidirectional best-first
   search (with structural fingerprinting and pure-wire pruning) for a DPOI rewrite chain
-  `G₁ ⇒* G₂` and certifies the goal in Lean's kernel via `HypExpr.sound_dpoiChain_of_eq`.
+  `G₁ ⇒* G₂` and certifies the goal in Lean's kernel via `HypExpr.sound_dpoiChain_of_eq`
+  (or `PhaseHypExpr.sound_dpoiChain_of_eq` / `ColoredHypExpr.sound_dpoiChain_of_eq`).
 * `dpo_rw [r1, ← r2, ...]` / `... using F`: applies one verified BGKSZ DPOI rewrite step to
   `lhs` modulo SMC + cup/cap + Frobenius, extracts a clean PROP term via constructive BGKSZ
   decomposition (`DPOExtract.extractHypExpr`), and replaces `lhs` in the goal (no depth limit).
@@ -34,7 +39,7 @@ public meta section
 
 open Lean Meta Elab Tactic
 open CoherenceTheorems CoherenceTheorems.DPOMatcher CoherenceTheorems.DPOExtract
-  CoherenceTheorems.DPOTactic
+  CoherenceTheorems.DPOTactic CoherenceTheorems.DPOPhaseTactic CoherenceTheorems.DPOColoredTactic
 
 namespace CoherenceTheorems.DPOTactic
 
@@ -109,7 +114,13 @@ def formatSideMatches (sideLabel : String) (ctx : DPOCtx) (G : FlatOpenHyp)
 def runDpoIso (optFStx : Option Term) : TacticM Unit := withMainContext do
   let (u, P, lhs, rhs) ← extractGoalEq
   let optF ← optFStx.mapM (fun stx => Tactic.elabTerm stx none)
+  if let some pf ← tryResolvePhaseFrobInfo u P optF [lhs, rhs] then
+    runPhaseDpoIso pf lhs rhs
+    return
   let frob ← resolveFrobInfo u P optF [lhs, rhs]
+  if ← anyHasSymbolicArity [lhs, rhs] then
+    runColoredDpoIso frob lhs rhs
+    return
   let gens ← collectGens frob lhs #[]
   let gens ← collectGens frob rhs gens
   let ctx := mkDPOCtx frob gens
@@ -136,7 +147,13 @@ def runDpoMatches (ruleStxs : Array (TSyntax `dpoRuleItem)) (optFStx : Option Te
     rawRules := rawRules ++ [← elabRawRule u P t]
     dirs := dirs ++ [dir]
   let allExprs := lhs :: rhs :: rawRules.flatMap (fun r => [r.lhs, r.rhs])
+  if let some pf ← tryResolvePhaseFrobInfo u P optF allExprs then
+    runPhaseDpoMatches pf lhs rhs rawRules dirs
+    return
   let frob ← resolveFrobInfo u P optF allExprs
+  if ← anyHasSymbolicArity allExprs then
+    runColoredDpoMatches frob lhs rhs rawRules dirs
+    return
   let mut gens : Array GenEntry := #[]
   gens ← collectGens frob lhs gens
   gens ← collectGens frob rhs gens
@@ -166,7 +183,13 @@ def runDpoProve (ruleStxs : Array (TSyntax `dpoRuleItem)) (optFStx : Option Term
     rawRules := rawRules ++ [← elabRawRule u P t]
     dirs := dirs ++ [dir]
   let allExprs := lhs :: rhs :: rawRules.flatMap (fun r => [r.lhs, r.rhs])
+  if let some pf ← tryResolvePhaseFrobInfo u P optF allExprs then
+    runPhaseDpoProve pf lhs rhs rawRules dirs maxHalfDepth
+    return
   let frob ← resolveFrobInfo u P optF allExprs
+  if ← anyHasSymbolicArity allExprs then
+    runColoredDpoProve frob lhs rhs rawRules dirs maxHalfDepth
+    return
   let mut gens : Array GenEntry := #[]
   gens ← collectGens frob lhs gens
   gens ← collectGens frob rhs gens

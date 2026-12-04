@@ -7,6 +7,8 @@ module
 
 public import CoherenceTheorems.Rewriting.ARS
 public import CoherenceTheorems.Rewriting.DPO
+public import CoherenceTheorems.Rewriting.PhaseDPO
+public import CoherenceTheorems.Rewriting.ColoredDPO
 public import CoherenceTheorems.Rewriting.Monogamous
 
 /-!
@@ -17,6 +19,8 @@ Re-exports abstract and hypergraph rewriting modules:
   Hindley–Rosen Lemma.
 * `CoherenceTheorems.Rewriting.DPO` — Double Pushout Rewriting with Interfaces (DPOI) on open
   hypergraphs (BGKSZ Part I).
+* `CoherenceTheorems.Rewriting.PhaseDPO` — Phase-decorated DPOI rewriting modulo spider fusion.
+* `CoherenceTheorems.Rewriting.ColoredDPO` — Colored (thick-wire / symbolic-arity) DPOI rewriting.
 * `CoherenceTheorems.Rewriting.Monogamous` — Monogamous acyclic open hypergraphs and convex
   matching (BGKSZ Part II).
 -/

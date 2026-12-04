@@ -192,3 +192,28 @@ private def checkNoForbiddenAxioms (declName : Name) : CommandElabM Unit := do
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_rw_interactive_chain
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_rw_backward_step
 #eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_oriented_with_distractors
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.OpenHypergraphDaggerPROP.elim
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.OpenHypergraphDaggerPROP.elim_unique
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.PhaseDPORewriting.phase_dpoi_sound
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.PhaseDPORewriting.phase_dpoiStar_sound
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.colored_dpoi_sound
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.colored_dpoiStar_sound
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.PhaseHypExpr.sound_iso
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.PhaseHypExpr.sound_dpoiChain
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_phase_fuse
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_phase_zero
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_phase_slide_spider_cup
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_phase_split_zx
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_phase_split_multi_wire
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_phase_obj_syntax
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_matches_phase_smoke
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tactics.DPO.ColoredFlat.ColoredHypExpr.sound_iso
+#eval checkNoForbiddenAxioms
+  ``CoherenceTheorems.Tactics.DPO.ColoredFlat.ColoredHypExpr.sound_dpoiChain
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_symbolic_braid_natural
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_symbolic_thick_frob_spider
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_symbolic_cupN_capN_snake
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_symbolic_obj_syntax
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_symbolic_thick_rewrite
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_prove_symbolic_cupN_cancel
+#eval checkNoForbiddenAxioms ``CoherenceTheorems.Tests.DPO.dpo_iso_mixed_concrete_symbolic

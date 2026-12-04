@@ -20,18 +20,20 @@
 2. **`Algebra/`** *(CategoryTheory + Mathlib only)*
    - Internal structures in PROPs: `Frobenius` (commutative monoids, Frobenius & phase
      Frobenius algebras), `Hopf` (commutative bialgebras, Hopf algebras, ring bialgebras),
-     and `Scalable` (thick spiders).
+     and `Scalable` (thick-wire Frobenius spiders).
 3. **`Coherence/`** *(CategoryTheory + Algebra only)*
    - Combinatorial models of structural coherence: `FinSet`, `CospanFinSet` (Spider Theorem),
      `DecoratedCospan`, `SpanFinSet` (Bialgebra), `FreeTracedBij`, `Brauer` (Kelly–Laplaza
-     & self-dual coherence), and `OpenHypergraph`.
-4. **`Rewriting/`** *(ARS: Mathlib only; DPO / Monogamous: + `Coherence/OpenHypergraph`)*
+     & self-dual coherence), and `OpenHypergraph` (`Basic`, `Pushout`, `OpenHypergraph`,
+     `Universal`, `Dagger`, `Phase`, `Colored`).
+4. **`Rewriting/`** *(ARS: Mathlib only; DPO / PhaseDPO / ColoredDPO / Monogamous: + `OpenHypergraph`)*
    - Abstract Rewriting Systems (`ARS`: Strip, Church–Rosser, Newman, Hindley–Rosen) and
-     BGKSZ DPOI hypergraph rewriting (`DPO`, `Monogamous`).
+     BGKSZ DPOI hypergraph rewriting (`DPO`, `PhaseDPO`, `ColoredDPO`, `Monogamous`).
 5. **`Tactics/`** *(CategoryTheory + Algebra + Coherence + Rewriting + Lean)*
    - Proof-by-reflection and local-rewriting tactics: `DaggerSimp`, `SmcWire`, `RewriteLocal`,
      `BrauerWire`, `BialgNorm`, `SpiderFuse`, and reflective BGKSZ `DPO` (`dpo_iso`,
-     `dpo_matches`, `dpo_prove`).
+     `dpo_matches`, `dpo_prove`, `dpo_rw` with native `DaggerPROP`, phase-spider fusion &
+     splitting over arbitrary `[AddCommMonoid M]`, and colored symbolic-arity `∀ m n k : ℕ`).
 6. **`Syntax/`** *(Never imports `Semantics` or `Completeness`)*
    - Pure generator-and-relation graphical calculi and syntactic derived laws:
      `RingBialgebra` (`HAPROP`), `InteractingHopf` (`IHSp`, `IHRel`, `IH`).
@@ -70,13 +72,15 @@
 - **Completed**:
   - Core categorical mixins, `IntConstruction`, `PROP` combinators, `Scalable`, `CPM`.
   - Structural coherence: `PermPROP`, `FinSet` (`≌ FintypeCat`), `CospanFinSet`,
-    `DecoratedCospan`, `SpanFinSet`, `FreeTracedBij`, `Brauer`, `OpenHypergraph`.
+    `DecoratedCospan`, `SpanFinSet`, `FreeTracedBij`, `Brauer`, `OpenHypergraph` (including
+    `Dagger`, `Phase`, and `Colored` thick-wire open hypergraphs).
   - Mathlib compatibility bridges (`ARS.Joinable`, `MonObj`/`ComonObj`/`BimonObj`/`HopfObj`,
     `FinSetPROP ≌ FintypeCat`, `FGFreeMod ⥤ FGModuleCat`).
-  - Rewriting foundations: `ARS`, `DPO`, `Monogamous`.
+  - Rewriting foundations: `ARS`, `DPO`, `PhaseDPO`, `ColoredDPO`, `Monogamous`.
   - Tactics: `dagger_simp`, `smc_wire`, `rewrite_local`, `brauer_wire`, `bialg_norm`,
-    `spider_fuse`, and reflective BGKSZ `DPO` (`dpo_iso`, `dpo_matches`, `dpo_prove`)
-    verified in `Tests/DPOTests.lean`.
+    `spider_fuse`, and reflective BGKSZ `DPO` (`dpo_iso`, `dpo_matches`, `dpo_prove`, `dpo_rw`,
+    native `DaggerPROP`, phase-decorated DPO, and colored symbolic-arity DPO) verified in
+    `Tests/DPOTests.lean` (35 tests).
   - Modular linear semantics over PIDs (`MatAdd`, `Qudit`, `FreeMod`, `LinSpan`, `LinRel`,
     `LinRelMod`, `SpanToRel`).
   - Completeness: `HAPROP ≃ MatAddPROP ≃ FGFreeMod`, `IHSp ≃ SpanMatPROP ≃ LinSpanFGFree`,
